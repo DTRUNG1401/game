@@ -1,4 +1,4 @@
-/* Khởi tạo Three.js (camera chính giao nhìn từ trên xuống), vòng lặp, kết nối các phần. */
+/* Khởi tạo Three.js (camera trực giao nhìn từ trên xuống), vòng lặp, kết nối các phần. */
 import * as THREE from '../lib/three.module.min.js';
 import { Arena } from './arena.js';
 import { Hero } from './hero.js';

@@ -1,6 +1,6 @@
 # Người Giữ Ngọn Đèn
 
-Nhập vai hành động 2D nhìn từ trên xuống. Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera chính giao), HTML/CSS/JS thuần, không cần build.
+Nhập vai hành động 2D nhìn từ trên xuống. Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera trực giao), HTML/CSS/JS thuần, không cần build.
 Cần trình duyệt có WebGL. Mọi chữ trong game là tiếng Việt.
 
 ## Chạy thử
