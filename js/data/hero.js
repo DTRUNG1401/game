@@ -33,8 +33,8 @@ export const SKILLS = [
   },
   {
     id: 'lao', name: 'Lao quang', key: 'L', cd: 4, cost: 20,
-    desc: 'Hóa ánh sáng lao đi 4 thân người tới điểm cuối, chém mọi thứ trên đường. Bất tử khi lao.',
-    damage: 30, bodies: 4, duration: 0.2, width: 1.0,
+    desc: 'Bắn một vệt sáng rồi dịch chuyển tới cuối vệt, hoặc dừng sát vật cản. Chém mọi thứ trên đường, bất tử khi lao.',
+    damage: 30, bodies: 8, duration: 0.12, width: 1.0,
   },
   {
     id: 'bung', name: 'Bừng Sáng', key: 'I', cost: 0, cd: 30,

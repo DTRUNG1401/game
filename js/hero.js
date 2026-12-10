@@ -239,9 +239,20 @@ export class Hero {
     const S = this.skills[2]; if (!this.spend(S.cost)) return false;
     const m = this.pickDir(0, 0, this.stats.autoAimRange[2], this.inputDir(this.ctx.ui) || this.face), l = Math.hypot(m.x, m.z) || 1, a = { x: m.x / l, z: m.z / l }; this.setFace(a);
     this.cd[2] = S.cd; this.invuln = true; this.state = 'dash';
-    this.dash = { dx: a.x, dz: a.z, t: 0, dur: S.duration, dist: S.bodies * this.stats.bodyLength, moved: 0, sx: this.pos.x, sz: this.pos.z, hit: new Set(), ghost: 0 };
+    // Tầm lao: tới hết tầm hoặc sát vật cản / tường (quái thì xuyên qua)
+    const maxD = S.bodies * this.stats.bodyLength, hitD = this.ctx.arena.rayCast(this.pos.x, this.pos.z, a.x, a.z, maxD + 1).t, dist = Math.max(0, Math.min(maxD, hitD - this.stats.radius - 0.1));
+    this.lightPath(a, dist, S.width);
+    this.dash = { dx: a.x, dz: a.z, t: 0, dur: S.duration, dist, moved: 0, sx: this.pos.x, sz: this.pos.z, hit: new Set(), ghost: 0 };
     this.ctx.particles.burst(this.pos.x, this.pos.z, 16, 4, { size: 0.25 });
     return true;
+  }
+  // Vệt tia sáng từ chỗ đứng tới điểm đến, mờ dần
+  lightPath(a, len, width) {
+    if (len < 0.05) return;
+    const g = new THREE.Group(), wide = V.beam(1, 1.6, 0xffc040, { opacity: 0.7 }), core = V.beam(1, 0.45, 0xffffff, {});
+    g.add(wide, core); g.position.set(this.pos.x, 0.85, this.pos.z); g.rotation.y = V.angleOf(a.x, a.z); g.scale.set(len, 1, width); this.ctx.scene.add(g);
+    for (let i = 0; i < 20; i++) { const d = Math.random() * len; this.ctx.particles.emit({ x: this.pos.x + a.x * d, z: this.pos.z + a.z * d, vx: rand(-1, 1), vz: rand(-1, 1), life: rand(0.3, 0.5), s0: 0.2, s1: 0, drag: 2 }); }
+    let t = 0; this.addFx((dt) => { t += dt; const k = t / 0.4; if (k >= 1) { V.kill(this.ctx.scene, g); return false; } g.scale.z = width * (1 - k * 0.8); g.children.forEach((c) => { c.material.opacity = 1 - k; }); return true; });
   }
   updateDash(dt) {
     const d = this.dash, S = this.skills[2];

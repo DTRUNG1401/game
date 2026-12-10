@@ -50,6 +50,6 @@ Cảm ứng: **chạm** nút chiêu = tự nhắm địch gần nhất; **giữ 
 
 ## Chiêu kéo dài
 - **Tia sáng (K)**: chỉa kiếm, tia liên tục 2,5 giây (8 sát thương mỗi 0,25 giây), xuyên quái; chạm tường hoặc vật cản thì phản ngược lại (tối đa 4 lần).
-- **Lao quang (L)**: lao tới điểm cuối rồi dừng, bất tử khi lao, chém mọi thứ trên đường.
+- **Lao quang (L)**: bắn vệt sáng rồi dịch chuyển tới cuối vệt (8 thân người) hoặc dừng sát vật cản / tường; bất tử khi lao, chém mọi thứ trên đường.
 - **Bừng Sáng (I)**: bay 4,5 giây, kiếm chỉa xuống, bắn liên tục 3 tia vào vòng ngắm.
 Mọi số nằm trong `js/data/hero.js`.
