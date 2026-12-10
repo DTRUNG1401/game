@@ -537,7 +537,7 @@ export class World {
     // nhà
     for (const [x, z, col, seed, sc] of HOUSES) this.addHouse(x, z, col, seed, sc);
     // giếng, biển chỉ đường
-    place(A.makeWell(), 1.6, 1.9, 4.8, 9.6, { r: 0.7, dy: -0.15, shadow: 1.3 });
+    place(A.makeWell(), 2.7, 3.2, 4.8, 9.6, { r: 1.1, dy: -0.25, shadow: 2.2 });
     place(A.makeSign(), 1.4, 2.0, 2.3, 5.5, { r: 0.25, shadow: 0.7 });
     // hàng rào
     const fenceTex = [A.makeFence(3), A.makeFence(4)];
@@ -567,7 +567,7 @@ export class World {
     place(A.makeFlowerBed(2), 2.0, 0.9, -11.6, 7.4, { shadow: 0 });
     place(A.makeFlowerBed(3), 2.0, 0.9, 11.0, -11.3, { shadow: 0 });
     // cột đèn
-    for (const [x, z] of [[-0.9, 9.8], [2.3, 10.4], [-11.9, -8.1], [11.9, -8.1], [-9.0, 5.2], [8.3, 4.8]]) {
+    for (const [x, z] of [[2.6, 8.9], [7.0, 8.9], [-11.9, -8.1], [11.9, -8.1], [-9.0, 5.2], [8.3, 4.8]]) {
       place(A.makePost(), 1.1, 2.6, x, z, { r: 0.2, shadow: 0.6 });
       const g = this.sprite(A.makeGlow('rgba(255,210,120,1)', 'rgba(255,170,70,0.4)'), 2.2, 2.2, { additive: true });
       g.material.opacity = 0.5; g.position.set(x + 0.3, 1.55, z + 0.05); g.rotation.x = -PITCH; scene.add(g);
@@ -619,11 +619,12 @@ export class World {
 
     // đồi phía tây: vòng đá cổ, cây cô độc, đá, hoa
     const cx = -27.2, cz = -2.4;
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.3, x = cx + Math.cos(a) * 2.4, z = cz + Math.sin(a) * 2.0;
-      place(A.makeMenhir(i + 1), 0.95, 2.0, x, z, { r: 0.38, shadow: 0.9, flip: i % 2 ? -1 : 1 });
+    const NM = 8;
+    for (let i = 0; i < NM; i++) {
+      const a = (i / NM) * Math.PI * 2 + Math.PI / NM, x = cx + Math.cos(a) * 3.4, z = cz + Math.sin(a) * 2.8, tall = i % 2 ? 1.0 : 1.22;
+      place(A.makeMenhir(i + 1), 1.15 * tall, 2.4 * tall, x, z, { r: 0.42, shadow: 1.1, flip: i % 2 ? -1 : 1 });
     }
-    place(A.makeMenhir(9), 1.2, 2.5, cx, cz - 0.2, { r: 0.45, shadow: 1.1 });
+    place(A.makeMenhir(9), 1.5, 3.1, cx, cz - 0.1, { r: 0.55, shadow: 1.4 });
     const lone = this.sprite(this.treeTex[1], 3.4 * 1.5, 5.1 * 1.5); lone.position.set(-29.4, groundY(-29.4, 7.4), 7.4); lone.userData.phase = 2; scene.add(lone); this.sway.push(lone);
     this.circle(-29.4, 7.4, 0.8); this.blobShadow(-29.4, 7.6, 2.8);
     const lone2 = this.sprite(this.treeTex[0], 3.4 * 1.3, 5.1 * 1.3); lone2.position.set(-23.4, groundY(-23.4, 11), 11); lone2.userData.phase = 4; scene.add(lone2); this.sway.push(lone2);
