@@ -1,39 +1,42 @@
-# Làng Xanh — HD-2D (bản thử nghiệm)
+# Người Giữ Ngọn Đèn
 
-Game khám phá 2.5D phong cách HD-2D (kiểu Octopath Traveler): nhân vật pixel art đặt trong thế giới 3D,
-camera nghiêng, tilt-shift, bloom, sương mù, đom đóm. Chơi ngang trên điện thoại hoặc bằng bàn phím.
-
-Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`), toàn bộ pixel art được vẽ bằng code (không cần ảnh ngoài).
-Cần trình duyệt có **WebGL**.
+Nhập vai hành động 2D nhìn từ trên xuống. Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera chính giao), HTML/CSS/JS thuần, không cần build.
+Cần trình duyệt có WebGL. Mọi chữ trong game là tiếng Việt.
 
 ## Chạy thử
 
 ```bash
-python3 -m http.server 8000
-# mở http://localhost:8000
+python3 -m http.server 8000   # rồi mở http://localhost:8000  (thêm ?touch=1 để thử giao diện cảm ứng)
 ```
 
-## Nhân vật: Aric, Kiếm sĩ Lửa — 4 kĩ năng
+## Tiến độ
 
-| Nút | Phím | Kĩ năng | Hồi |
-|---|---|---|---|
-| 1 | J / Space / 1 | Chém Nguyệt — chém cung trăng phía trước | 0.7s |
-| 2 | K / 2 | Cầu Lửa — đạn lửa nổ lan | 2.4s |
-| 3 | L / 3 / Shift | Lướt Gió — lao nhanh, để lại tàn ảnh | 2.8s |
-| 4 | U / I / 4 / ; | Phượng Hoàng Bùng Nổ — vòng lửa diện rộng | 9s |
+- [x] Giai đoạn 1: Trung (di chuyển 8 hướng, 4 chiêu), sân tập 3 hình nộm 500 máu, hệ thống ký ức
+- [ ] Giai đoạn 2: Bóng Thú, cột đèn lồng, lưu game
+- [ ] Giai đoạn 3: Chương 0 · [ ] 4: Chương 1-4 · [ ] 5: Chương 5 và 3 kết
 
-Di chuyển: joystick ảo bên trái (cảm ứng) hoặc WASD / phím mũi tên. Có thể đánh vào các hình nộm để thử.
+## Điều khiển
 
-## Môi trường
+| | Bàn phím | Cảm ứng |
+|---|---|---|
+| Di chuyển | WASD / mũi tên | Chạm giữ nửa trái màn hình |
+| Chém kiếm | J (hoặc 1) | Nút 1 |
+| Tia sáng | K (hoặc 2) | Nút 2 |
+| Lao quang | L (hoặc 3) | Nút 3 |
+| Bừng Sáng | I (hoặc 4) | Nút 4 |
+| Sổ ký ức | M | Nút "Ký ức" |
 
-Khoảng rừng với ao nước, cầu đá cong, lửa trại, đèn lồng, cây/bụi/hoa/nấm, vách đá, tia nắng xuyên tán lá.
+## Dữ liệu dễ sửa (`js/data/`)
 
-## Cấu trúc
+| File | Nội dung |
+|---|---|
+| `hero.js` | Chỉ số Trung, 4 kỹ năng (sát thương, tốn năng lượng, hồi chiêu, tầm...), cấu hình sân tập |
+| `memories.js` | Danh sách ký ức, hậu quả (cờ thế giới), số trang sổ, câu của bà (không thể đốt) |
+| `enemies.js` | Kẻ địch (hiện có hình nộm) |
+| `arenas.js` | Bản đồ, điểm xuất phát, vị trí kẻ địch, màu |
+| `text.js` | Toàn bộ chữ giao diện |
 
-- `js/art.js` — vẽ pixel art bằng canvas (nhân vật, cây, đạo cụ, hiệu ứng)
-- `js/world.js` — địa hình, nước, cầu, rừng, lửa trại, va chạm
-- `js/hero.js` — nhân vật, 4 kĩ năng, hình nộm
-- `js/fx.js` — hạt, đom đóm
-- `js/post.js` — hậu kỳ: tilt-shift, bloom, chỉnh màu
-- `js/ui.js` — joystick, nút kĩ năng, bàn phím
-- `js/main.js` — vòng lặp, camera, renderer
+## Mã nguồn (`js/`)
+
+`main.js` vòng lặp/camera · `hero.js` Trung và 4 kỹ năng · `enemy.js` kẻ địch · `arena.js` nền và va chạm · `memory.js` trạng thái ký ức ·
+`ui.js` giao diện · `visuals.js` hình khối (chỗ duy nhất cần sửa khi thay bằng ảnh) · `particles.js` hạt sáng vàng.

@@ -1,105 +1,125 @@
-/* Khởi tạo Three.js, vòng lặp chính, camera nghiêng kiểu HD-2D. */
+/* Khởi tạo Three.js (camera chính giao nhìn từ trên xuống), vòng lặp, kết nối các phần. */
 import * as THREE from '../lib/three.module.min.js';
-import { World, PLAY, FIRE, PITCH } from './world.js';
-import { Hero, SKILLS } from './hero.js';
-import { Post } from './post.js';
-import { pointScale } from './fx.js';
+import { Arena } from './arena.js';
+import { Hero } from './hero.js';
+import { spawnEnemy } from './enemy.js';
+import { Memory } from './memory.js';
+import { Particles, pointScale } from './particles.js';
 import { UI } from './ui.js';
-
-THREE.ColorManagement.enabled = false; // màu pixel-art giữ nguyên như đã vẽ (không đổi không gian màu)
+import { ARENAS } from './data/arenas.js';
+import { TRAINING } from './data/hero.js';
+import { T } from './data/text.js';
 
 const $ = (id) => document.getElementById(id);
-function fail(msg) { $('boot-error').textContent = msg; $('boot-error').style.display = 'flex'; }
+const VIEW_HEIGHT = 9.5; // số đơn vị thế giới nhìn thấy theo chiều dọc màn hình
 
+THREE.ColorManagement.enabled = false; // màu giữ nguyên như đã chọn
 let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-} catch (e) { fail('Thiết bị hoặc trình duyệt này không bật được WebGL nên chưa chạy được game 2.5D.'); throw e; }
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { $('boot-error').textContent = T.noWebgl; $('boot-error').style.display = 'flex'; throw e; }
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.setClearColor(0x0e1118);
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const FOV = 28;
-const camera = new THREE.PerspectiveCamera(FOV, 2, 1, 120);
-const CAM_DIST = 17;
-const post = new Post(renderer);
-const world = new World(scene, renderer);
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
+camera.up.set(0, 0, -1); // +x sang phải, +z xuống dưới màn hình
+const arena = new Arena(scene, ARENAS.training);
+const memory = new Memory();
+const particles = new Particles(scene, 1800);
 
-// ---- Hooks cho nhân vật (rung màn hình, hit-stop, chớp sáng, số sát thương)
-const state = { shake: 0, hitstop: 0, flash: 0 };
-const fxLayer = $('fx-layer');
+// ---- Hiệu ứng chung (rung, dừng khung, chớp, số sát thương, chiếu tọa độ)
+const state = { shake: 0, hitstop: 0, flash: 0, paused: false };
 const tmp = new THREE.Vector3();
-function project(x, y, z) {
-  tmp.set(x, y, z).project(camera);
-  return { x: (tmp.x * 0.5 + 0.5) * innerWidth, y: (-tmp.y * 0.5 + 0.5) * innerHeight };
-}
-const hero = new Hero(scene, world, {
+const project = (x, z) => { tmp.set(x, 0, z).project(camera); return { x: (tmp.x * 0.5 + 0.5) * innerWidth, y: (-tmp.y * 0.5 + 0.5) * innerHeight }; };
+const hooks = {
   shake: (m) => { state.shake = Math.max(state.shake, m); },
   hitstop: (t) => { state.hitstop = Math.max(state.hitstop, t); },
   flash: (v) => { state.flash = Math.max(state.flash, v); },
-  project,
-  damageNumber: (x, y, z, dmg, crit) => {
-    const p = project(x, y, z), el = document.createElement('div');
-    el.className = 'dmg' + (crit ? ' crit' : ''); el.textContent = dmg;
+  project, toast: (t, ms) => UI.toast(t, ms),
+  number: (x, z, dmg, crit, hurt) => {
+    const p = project(x, z), el = document.createElement('div');
+    el.className = 'dmg' + (crit ? ' crit' : '') + (hurt ? ' hurt' : ''); el.textContent = dmg;
     el.style.left = p.x + (Math.random() - 0.5) * 24 + 'px'; el.style.top = p.y + 'px';
-    fxLayer.appendChild(el); el.addEventListener('animationend', () => el.remove());
+    $('fx-layer').appendChild(el); el.addEventListener('animationend', () => el.remove());
   },
-});
+};
 
-UI.onSkill = (i) => { if (!hero.useSkill(i, UI)) UI.flashSkill(i); };
-UI.onStart = () => UI.toast('Dùng 4 kỹ năng ở góc phải để đánh bù nhìn gỗ!', 3800);
-
-// ---- Camera theo nhân vật
-const camTarget = new THREE.Vector3(hero.pos.x, 0, hero.pos.z);
-function placeCamera(dt, snap) {
-  const tx = Math.max(-9, Math.min(9, hero.pos.x)), tz = Math.max(-5.5, Math.min(7.5, hero.pos.z));
-  const k = snap ? 1 : 1 - Math.pow(0.0015, dt);
-  camTarget.x += (tx - camTarget.x) * k; camTarget.z += (tz - camTarget.z) * k;
-  const sx = (Math.random() - 0.5) * state.shake, sy = (Math.random() - 0.5) * state.shake;
-  camera.position.set(camTarget.x + sx, CAM_DIST * Math.sin(PITCH) + sy, camTarget.z + CAM_DIST * Math.cos(PITCH));
-  camera.lookAt(camTarget.x + sx, 0.9, camTarget.z);
-  camera.updateMatrixWorld();
+// ---- Hỏi ký ức trước Bừng Sáng
+function askMemory(done) {
+  const ignore = TRAINING.enabled;
+  let list = memory.choices(3, { ignoreChapter: ignore });
+  if (list.length < 3 && TRAINING.enabled) { memory.restoreAll(); list = memory.choices(3, { ignoreChapter: ignore }); UI.toast(T.memoryAutoRestore, 2400); }
+  if (!list.length) { UI.toast(T.noMemoryLeft, 2000); done(true); return; }
+  state.paused = true;
+  UI.openChoice({
+    list, locked: memory.locked(), canReset: TRAINING.enabled,
+    onPick: (id) => { memory.burn(id); state.paused = false; const m = memory.all().find((x) => x.id === id); UI.toast(T.memoryBurnedToast + m.name, 2600); done(true); },
+    onCancel: () => { state.paused = false; done(false); },
+    onReset: () => { memory.restoreAll(); state.paused = false; askMemory(done); },
+  });
 }
 
-// ---- Kích thước
-let prCap = 2; // tự hạ độ phân giải khi máy yếu bị giật
+const ctx = { scene, arena, particles, hooks, ui: UI, memory, enemies: [], askMemory };
+ctx.enemies = ARENAS.training.enemies.map((e) => spawnEnemy(ctx, e));
+const hero = new Hero(ctx, ARENAS.training.spawn);
+
+UI.onSkill = (i) => { if (!hero.useSkill(i)) UI.flashSkill(i); };
+UI.onStart = () => { UI.toast(T.tutorial, 4200); };
+UI.onJournal = () => {
+  state.paused = true;
+  const open = () => UI.openJournal({ memories: memory.all(), locked: memory.locked(), burned: (id) => memory.isBurned(id), canReset: TRAINING.enabled, onReset: () => memory.restoreAll() });
+  open();
+  const wait = setInterval(() => { if (!UI.modal) { state.paused = false; clearInterval(wait); } }, 100);
+};
+
+// ---- Camera bám nhân vật, giới hạn trong sân
+const cam = { x: hero.pos.x, z: hero.pos.z };
+let halfW = 10, halfH = VIEW_HEIGHT / 2;
+function placeCamera(dt, snap) {
+  let tx = hero.pos.x, tz = hero.pos.z;
+  if (hero.fly) { tx = (hero.pos.x + hero.fly.rx) / 2; tz = (hero.pos.z + hero.fly.rz) / 2; }
+  const mx = Math.max(0, arena.hw + 1 - halfW), mz = Math.max(0, arena.hd + 1 - halfH);
+  tx = Math.max(-mx, Math.min(mx, tx)); tz = Math.max(-mz, Math.min(mz, tz));
+  const k = snap ? 1 : 1 - Math.pow(0.001, dt);
+  cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k;
+  const sx = (Math.random() - 0.5) * state.shake, sz = (Math.random() - 0.5) * state.shake;
+  camera.position.set(cam.x + sx, 30, cam.z + sz); camera.lookAt(cam.x + sx, 0, cam.z + sz); camera.updateMatrixWorld();
+}
+
+let prCap = 2;
 function resize() {
   const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, prCap);
   renderer.setPixelRatio(1); renderer.setSize(Math.floor(w * pr), Math.floor(h * pr), false);
   renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-  post.setSize(w, h, pr);
-  pointScale.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
+  halfH = VIEW_HEIGHT / 2; halfW = halfH * (w / h);
+  camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.updateProjectionMatrix();
+  pointScale.value = (h * pr) / VIEW_HEIGHT;
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150));
-resize();
-placeCamera(0, true);
+resize(); placeCamera(0, true);
 
 // ---- Vòng lặp
 let last = performance.now(), frames = 0, fpsT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
-  dt *= window.__timeScale ?? 1; // (dùng khi kiểm thử: làm chậm thời gian)
-  if (state.hitstop > 0) { state.hitstop -= dt; dt *= 0.08; }
-  world.update(dt, camera);
-  hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
-  state.shake *= Math.pow(0.0004, dt); if (state.shake < 0.002) state.shake = 0;
-  state.flash *= Math.pow(0.002, dt);
-  placeCamera(dt, false);
-  // tâm nét của tilt-shift bám theo nhân vật
-  tmp.set(hero.pos.x, hero.pos.y + 0.9, hero.pos.z).project(camera);
-  post.u.focusY.value += ((tmp.y * 0.5 + 0.5) - post.u.focusY.value) * 0.5;
-  post.u.flash.value = state.flash;
-  post.u.time.value = now / 1000;
-  for (let i = 0; i < 4; i++) UI.setCd(i, hero.cd[i], SKILLS[i].cd);
-  post.render(scene, camera);
-  frames++; fpsT += dt;
-  if (fpsT > 1) {
-    window.__fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
-    if (UI.started && window.__fps < 34 && prCap > 1 && (devicePixelRatio || 1) > 1) { prCap = Math.max(1, prCap - 0.5); resize(); }
+  dt *= window.__timeScale ?? 1; // dùng khi kiểm thử
+  if (!state.paused) {
+    if (state.hitstop > 0) { state.hitstop -= dt; dt *= 0.08; }
+    hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
+    for (const e of ctx.enemies) e.update(dt);
+    particles.update(dt);
+    state.shake *= Math.pow(0.0005, dt); if (state.shake < 0.002) state.shake = 0;
+    state.flash *= Math.pow(0.02, dt);
+    placeCamera(dt, false);
   }
+  $('flash').style.opacity = state.flash > 0.01 ? Math.min(0.6, state.flash) : 0;
+  UI.setHp(hero.hp, hero.stats.maxHp); UI.setEnergy(hero.energy, hero.stats.maxEnergy);
+  for (let i = 0; i < 4; i++) { UI.setCd(i, hero.cd[i], hero.skills[i].cd); UI.setAffordable(i, hero.energy >= hero.skills[i].cost); }
+  renderer.render(scene, camera);
+  frames++; fpsT += dt;
+  if (fpsT > 1) { window.__fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; if (UI.started && window.__fps < 34 && prCap > 1 && (devicePixelRatio || 1) > 1) { prCap = Math.max(1, prCap - 0.5); resize(); } }
 }
 requestAnimationFrame(loop);
-window.G = { scene, world, hero, camera, renderer, post, UI, state };
+window.G = { scene, hero, ctx, memory, arena, UI, state, camera };
