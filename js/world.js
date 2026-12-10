@@ -509,8 +509,9 @@ export class World {
     this.lanternGlow = glow;
   }
 
-  place(tex, w, h, x, z, { r = 0, dy = 0, shadow = 1.2, flip = 1 } = {}) {
+  place(tex, w, h, x, z, { r = 0, dy = 0, shadow = 1.2, flip = 1, vivid = false } = {}) {
     const s = this.sprite(tex, w, h);
+    if (vivid) { s.material.color.set('#ffffff'); this.tintables = this.tintables.filter((t) => t.mesh !== s); }
     s.position.set(x, groundY(x, z) + dy, z); s.scale.x = flip; this.scene.add(s);
     if (shadow) this.blobShadow(x, z + 0.1, shadow);
     if (r) this.circle(x, z, r);
@@ -626,10 +627,10 @@ export class World {
       const a = (i / NM) * Math.PI * 2 + Math.PI / NM, sn = Math.sin(a), cs = Math.cos(a);
       const x = cx + cs * 3.0, z = cz + sn * 2.5;
       const view = sn < -0.5 ? 'front' : sn > 0.5 ? 'back' : 'side';
-      const mk = place(A.makeMonk(view, i % 2 ? 'maroon' : 'saffron'), 1.6, 1.9, x, z, { r: 0.32, shadow: 1.0, dy: -0.12, flip: view === 'side' ? (cs > 0 ? 1 : -1) : 1 });
+      const mk = place(A.makeMonk(view, i % 2 ? 'maroon' : 'saffron'), 1.6, 1.9, x, z, { r: 0.32, shadow: 1.0, dy: -0.12, vivid: true, flip: view === 'side' ? (cs > 0 ? 1 : -1) : 1 });
       mk.userData.ph = i * 0.9; this.monks.push(mk);
     }
-    const eld = place(A.makeMonk('front', 'elder'), 2.0, 2.4, cx, cz - 0.1, { r: 0.45, shadow: 1.6, dy: -0.12 }); eld.userData.ph = 0; this.monks.push(eld);
+    const eld = place(A.makeMonk('front', 'elder'), 2.0, 2.4, cx, cz - 0.1, { r: 0.45, shadow: 1.6, dy: -0.12, vivid: true }); eld.userData.ph = 0; this.monks.push(eld);
     const halo = this.sprite(A.makeGlow('rgba(255,235,170,1)', 'rgba(255,205,120,0.4)'), 4.2, 4.2, { additive: true });
     halo.material.opacity = 0.25; halo.position.set(cx, groundY(cx, cz) + 1.0, cz - 0.05); halo.rotation.x = -PITCH; scene.add(halo);
     const lone = this.sprite(this.treeTex[1], 3.4 * 1.5, 5.1 * 1.5); lone.position.set(-33.2, groundY(-33.2, -6.5), -6.5); lone.userData.phase = 2; scene.add(lone); this.sway.push(lone);

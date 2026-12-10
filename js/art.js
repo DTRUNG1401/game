@@ -1178,9 +1178,9 @@ export function makeChickenAtlas(kind = 'white') {
 
 // Nhà sư ngồi thiền (view: 'front' | 'back' | 'side'); pal: màu áo
 export const MONK_PAL = {
-  saffron: ['#e0892a', '#f6b358', '#a85a14'],
-  maroon: ['#a23838', '#c85a5a', '#6a1c1c'],
-  elder: ['#f1e6c8', '#fffaf0', '#b8a888'],
+  saffron: ['#f28a14', '#ffc24a', '#b3560c'],
+  maroon: ['#c02a2a', '#e85a4a', '#7a1414'],
+  elder: ['#fff0c4', '#ffffff', '#d4b878'],
 };
 export function makeMonk(view = 'front', pal = 'saffron') {
   const [c, x] = cv(32, 38);
