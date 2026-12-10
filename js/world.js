@@ -277,11 +277,7 @@ export class World {
           vec4 c0 = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
           #endif
           vNear = distance(cameraPosition, c0.xyz);${bend}`);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= holeA;')
-        .replace('void main() {', 'varying float vNear;\nuniform float uFade; uniform vec3 uHeroS; uniform float uHeroR; float holeA = 1.0;\nvoid main() {\n float fx = mod(floor(gl_FragCoord.x), 2.0), fy = mod(floor(gl_FragCoord.y), 2.0), dth = mod(fx + fy, 2.0);\n if (vNear < uFade * 0.6 || (vNear < uFade && dth > 0.5)) discard;\n // vật cao nằm giữa camera và nhân vật: đục lỗ quanh nhân vật để vẫn thấy đường đi\n holeA = 1.0;\n if (vNear < uHeroS.z - 0.6) { float hd = length((gl_FragCoord.xy - uHeroS.xy) * vec2(1.0, 1.3)) / uHeroR; holeA = mix(0.14, 1.0, smoothstep(0.45, 1.1, hd)); }');
     };
-    mat.transparent = true;
     mat.customProgramCacheKey = () => 'wind' + amp + '_' + push + fadeOnly;
     return mat;
   }
@@ -396,15 +392,10 @@ export class World {
       const k = hh > 4.4 ? 2 : rnd() < 0.55 ? 1 : rnd() < 0.6 ? 0 : 2;
       spots[k].push([px, hh, pz, 1.1 + rnd() * 0.7]);
     }
-    for (let z = PLAY.zmin; z < PLAY.zmax + 4; z += 1.8) for (const side of [-1, 1]) for (let o = 0; o < 9; o++) {
+    for (let z = PLAY.zmin; z < PLAY.zmax - 1; z += 1.8) for (const side of [-1, 1]) for (let o = 0; o < 9; o++) {
       const px = side * (PLAY.xmax + 0.8 + o * 1.8 + rnd()), pz = z + rnd();
       if (nearHouse(px, pz, 0.8)) continue;
       const k = rnd() < 0.5 ? 1 : rnd() < 0.5 ? 0 : 2;
-      spots[k].push([px, heightAtTile(px, pz), pz, 1.1 + rnd() * 0.7]);
-    }
-    for (let x = PLAY.xmin; x < PLAY.xmax + 4; x += 1.7) for (let z = PLAY.zmax + 0.8; z < WORLD.Z0 + WORLD.D - 1; z += 1.7) {
-      const px = x + (rnd() - 0.5) * 1.2, pz = z + (rnd() - 0.5) * 1.0, k = rnd() < 0.55 ? 1 : rnd() < 0.6 ? 0 : 2;
-      if (rnd() > 0.1) continue;
       spots[k].push([px, heightAtTile(px, pz), pz, 1.1 + rnd() * 0.7]);
     }
     spots.forEach((list, k) => {
@@ -422,10 +413,10 @@ export class World {
 
     // Cây lớn nổi bật gần khu chơi
     const hero = [
-      [17.6, -2.2, 0, 1.55], [14.6, 3.2, 1, 1.3], [-18.0, -2.4, 0, 1.5], [-14.6, 4.4, 1, 1.35], [-9.8, 6.4, 2, 1.1],
+      [17.6, -2.2, 0, 1.55], [14.6, 3.2, 1, 1.3], [-18.0, -2.4, 0, 1.5], [-14.6, 4.4, 1, 1.35], 
       [-18.2, -6.4, 1, 1.25], [18.4, -6.6, 0, 1.2], [18, -4.6, 1, 1.4],
-      [-20, 11.6, 1, 1.9], [16.2, 12, 0, 2.0], [12.5, 13, 1, 1.6],
-      [-17.8, -4.2, 0, 1.2], [18.4, 0.6, 2, 1.1], [-18.2, 1.8, 2, 1.15], [15.8, 8, 1, 1.35], [7.5, 9.8, 2, 1.0], [-6, -11.2, 1, 1.2], [6, -11.4, 0, 1.2], [9.4, 8.6, 0, 1.15],
+      
+      [-17.8, -4.2, 0, 1.2], [18.4, 0.6, 2, 1.1], [-18.2, 1.8, 2, 1.15], [-6, -11.2, 1, 1.2], [6, -11.4, 0, 1.2],
     ];
     for (const [x, z, k, s] of hero) {
       const [w, h] = kindSize[k];
