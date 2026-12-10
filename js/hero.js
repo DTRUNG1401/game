@@ -56,6 +56,13 @@ export class Hero {
     // Hình nộm tập bắn
     this.dummyTex = A.makeDummy();
     DUMMY_SPOTS.forEach(([x, z]) => this.dummies.push(new Dummy(this, x, z)));
+    // Năng lượng lửa: quầng sáng, vòng sáng dưới chân, đèn, tàn lửa
+    this.auraG = new THREE.Group(); this.auraG.rotation.x = -PITCH; scene.add(this.auraG);
+    this.aura = this.billboard(this.t.glow, 3.4, 0xff8a3a, 0.3); this.auraG.add(this.aura);
+    this.aura2 = this.billboard(this.t.glow, 1.7, 0xffd27a, 0.25); this.auraG.add(this.aura2);
+    this.footRing = this.flat(this.t.ring, 1.5, 0xff9a40, 0.4, 0.06); scene.add(this.footRing);
+    this.auraLight = new THREE.PointLight(0xff8a3a, 1.2, 6, 1.5); scene.add(this.auraLight);
+    this.energy = 0.35; this.emberT = 0;
     this.setFrame(1, 0);
   }
 
@@ -339,6 +346,25 @@ export class Hero {
     const bob = !this.poseT && this.moving ? 0 : (pose === 'idle' ? Math.sin(performance.now() / 420) * 0.012 : 0);
     this.mesh.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.shadow.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z + 0.05);
+
+    // Năng lượng lửa quanh nhân vật (mạnh hơn khi dùng chiêu / chạy / lướt)
+    const wantE = this.ultState ? 1 : this.dashState ? 0.85 : this.poseT > 0 ? 0.8 : this.moving ? 0.5 : 0.32;
+    this.energy += (wantE - this.energy) * Math.min(1, dt * 6);
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+    const e = this.energy, py = this.pos.y;
+    this.auraG.position.set(this.pos.x, py + 1.0, this.pos.z + 0.05);
+    this.aura.material.opacity = 0.16 + 0.36 * e + 0.06 * pulse; this.aura.scale.setScalar(2.9 + 1.5 * e + 0.2 * pulse);
+    this.aura2.material.opacity = 0.14 + 0.3 * e; this.aura2.scale.setScalar(1.5 + 0.7 * e);
+    this.footRing.position.set(this.pos.x, py + 0.06, this.pos.z); this.footRing.material.opacity = 0.2 + 0.4 * e;
+    this.footRing.scale.setScalar(1.3 + 0.5 * e + 0.12 * pulse); this.footRing.rotation.z += dt * (0.8 + 2 * e);
+    this.auraLight.position.set(this.pos.x, py + 1.1, this.pos.z + 0.4); this.auraLight.intensity = 0.8 + 2.4 * e + 0.3 * pulse;
+    this.emberT -= dt;
+    if (this.emberT <= 0) {
+      this.emberT = 0.09 - 0.07 * e;
+      this.sparks.emit({ x: this.pos.x + (Math.random() - 0.5) * 0.8, y: py + 0.2 + Math.random() * 1.0, z: this.pos.z + (Math.random() - 0.5) * 0.5,
+        vx: (Math.random() - 0.5) * 0.5, vy: 0.7 + Math.random() * (0.8 + e), vz: (Math.random() - 0.5) * 0.3, life: 0.7 + Math.random() * 0.7,
+        s0: 0.08 + 0.05 * e, s1: 0.02, c0: [1, 0.78, 0.3, 1], c1: [1, 0.25, 0.05, 0], drag: 0.3 });
+    }
 
     // Hiệu ứng
     for (let i = this.fx.length - 1; i >= 0; i--) if (!this.fx[i](dt)) this.fx.splice(i, 1);

@@ -68,11 +68,11 @@ export const FW = 40, FH = 44;
 export const POSES = ['idle', 'idle2', 'walk0', 'walk1', 'walk2', 'walk3', 'slash0', 'slash', 'slash2', 'cast0', 'cast', 'dash'];
 export const DIRS = ['side', 'front', 'back'];
 const K = {
-  skin: '#f4cba0', skinD: '#d9a276', hair: '#6b3b1d', hairL: '#a0622e', hairD: '#40220f',
-  band: '#e0392d', bandD: '#a82418', steel: '#b9c4d6', steelL: '#eaf1fb', steelD: '#7f8ca5', steelDD: '#4f5b73',
-  tunic: '#cf3a2e', tunicD: '#8e251d', belt: '#5a381b', gold: '#f3c43e', goldD: '#b88a1c',
-  pants: '#3d4770', pantsD: '#2a3150', boot: '#5b3a20', bootD: '#3a2312', glove: '#6a4527',
-  fire: '#ff8a2a', fireL: '#ffd35a', blade: '#e6eef9', bladeD: '#9db0cc', eye: '#241526',
+  skin: '#ffd4a6', skinD: '#e0a074', hair: '#8a3416', hairL: '#e0772e', hairD: '#4a1a0c',
+  band: '#ff4a2a', bandD: '#b81e14', steel: '#c8d6f0', steelL: '#f4f9ff', steelD: '#7f93bf', steelDD: '#4a5a86',
+  tunic: '#e8402a', tunicD: '#9a1e1a', belt: '#6a3c1a', gold: '#ffcf3a', goldD: '#c8861a',
+  pants: '#3a4a8a', pantsD: '#262f62', boot: '#6a3a1c', bootD: '#3a2010', glove: '#8a4a22',
+  fire: '#ff8a2a', fireL: '#ffd35a', blade: '#fff0dc', bladeD: '#ffae74', eye: '#241526',
 };
 
 function sword(c, x0, y0, x1, y1) {
@@ -123,7 +123,7 @@ function drawSide(c, pose) {
   R(c, 16 + lean, 19 + bob, 10, 10, K.steel);
   R(c, 16 + lean, 19 + bob, 2, 9, K.steelL); R(c, 23 + lean, 19 + bob, 3, 10, K.steelD);
   R(c, 16 + lean, 27 + bob, 10, 1, K.steelDD);
-  R(c, 19 + lean, 22 + bob, 2, 3, K.gold); P(c, 19 + lean, 22 + bob, '#fff1a8');
+  R(c, 19 + lean, 22 + bob, 2, 3, K.fire); P(c, 19 + lean, 22 + bob, '#fff1a8'); P(c, 20 + lean, 24 + bob, '#ff4a1a');
   R(c, 16 + lean, 28 + bob, 10, 2, K.belt); R(c, 20 + lean, 28 + bob, 2, 2, K.gold);
   // Chân trước
   leg(21, swing, (swing > 0 ? 1 : 0) + liftF, false);
@@ -189,7 +189,7 @@ function drawFront(c, pose, back) {
   R(c, 15, 19 + b, 10, 10, K.steel); R(c, 15, 19 + b, 2, 9, K.steelL); R(c, 23, 19 + b, 2, 10, K.steelD);
   R(c, 15, 27 + b, 10, 1, K.steelDD);
   if (!back) {
-    R(c, 19, 21 + b, 2, 4, K.gold); P(c, 19, 21 + b, '#fff1a8'); P(c, 20, 25 + b, K.goldD);
+    R(c, 19, 21 + b, 2, 4, K.fire); P(c, 19, 21 + b, '#fff1a8'); P(c, 20, 24 + b, '#ff4a1a'); P(c, 19, 20 + b, K.fireL);
   } else {
     R(c, 15, 19 + b, 10, 10, K.steelD); R(c, 15, 19 + b, 2, 9, K.steel);
     line(c, 24, 18 + b, 16, 29 + b, K.belt, 2); P(c, 16, 29 + b, K.gold); // dây đeo kiếm
