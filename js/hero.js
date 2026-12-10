@@ -1,13 +1,19 @@
 /* Trung, người giữ ngọn đèn: di chuyển 8 hướng và 4 kỹ năng. Số liệu lấy từ data/hero.js. */
 import * as THREE from '../lib/three.module.min.js';
-import { HERO, SKILLS, TRAINING } from './data/hero.js';
+import { HERO, SKILLS, TRAINING, SPRITE } from './data/hero.js';
 import { T } from './data/text.js';
 import * as V from './visuals.js';
-import { heroTextures } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const GOLD = [1, 0.85, 0.4, 1], GOLD_END = [1, 0.6, 0.15, 0], WHITE_C = new THREE.Color(0xffffff);
 const ease = (k) => 1 - (1 - k) * (1 - k);
+// Góc (độ) của lớp tay theo thời gian chém: 0 -> -60 -> 80 -> 0 trong 0,25 giây
+function swingAngle(t) {
+  if (t >= 0.25) return 0;
+  if (t < 0.08) return (-60 * t) / 0.08;
+  if (t < 0.16) return -60 + (140 * (t - 0.08)) / 0.08;
+  return 80 * (1 - (t - 0.16) / 0.09);
+}
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // khoảng cách từ điểm tới đoạn thẳng
 function distSeg(px, pz, ax, az, bx, bz) {
@@ -30,16 +36,24 @@ export class Hero {
   // ------------------------------------------------------------------ Hình dạng (đổi bằng ảnh sau này)
   buildVisual() {
     const sc = this.ctx.scene;
-    this.tex = heroTextures();
     this.shadow = V.disc(0.42, 0x000000, { opacity: 0.35, order: V.ORDER.shadow });
     this.aura = V.glow(6, 0xffc860, { opacity: 0.28, order: V.ORDER.glow });
-    this.up = V.upright();                                   // nhân vật đứng thẳng, gốc ở chân
-    this.body = V.sprite(this.tex.front, 1.1, 1.65); this.body.userData.l = 0;
-    this.pivot = new THREE.Group(); this.pivot.position.set(0.3, 0.6, 0);   // bàn tay cầm kiếm
-    const blade = V.rect(1.0, 0.1, 0xffe08a, { upright: true, order: V.ORDER.weapon }); blade.position.x = 0.55; blade.userData.l = 2;
-    const bladeGlow = V.rect(1.1, 0.34, 0xffc040, { upright: true, additive: true, opacity: 0.45, order: V.ORDER.weapon }); bladeGlow.position.x = 0.55; bladeGlow.userData.l = 1;
-    this.pivot.add(bladeGlow, blade); this.up.add(this.body, this.pivot);
-    this.flashables = [this.body.material];
+    // Hai lớp ảnh PNG 320x320 chồng đúng một chỗ: thân, và tay cầm kiếm (ở trên, xoay quanh vai)
+    this.up = V.upright();                       // gốc = điểm chân
+    this.char = new THREE.Group(); this.up.add(this.char);   // lật ngang quanh điểm chân
+    const k = SPRITE.height / (SPRITE.bodyBottom - SPRITE.bodyTop), size = SPRITE.px * k;   // đơn vị thế giới / pixel ảnh
+    const loader = new THREE.TextureLoader(), load = (f) => { const t = loader.load(f); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
+    const layer = (file, ox, oy, order) => {     // (ox, oy) = điểm trên ảnh dùng làm gốc của lớp
+      const g = new THREE.PlaneGeometry(size, size); g.translate((SPRITE.px / 2 - ox) * k, (oy - SPRITE.px / 2) * k, 0);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: load(file), transparent: true, depthTest: false, depthWrite: false }));
+      m.userData.l = order; m.frustumCulled = false; return m;
+    };
+    this.body = layer(SPRITE.body, SPRITE.feet[0], SPRITE.feet[1], 0);
+    this.pivot = new THREE.Group();              // vai: tâm xoay của lớp tay
+    this.pivot.position.set((SPRITE.shoulder[0] - SPRITE.feet[0]) * k, (SPRITE.feet[1] - SPRITE.shoulder[1]) * k, 0);
+    this.hand = layer(SPRITE.hand, SPRITE.shoulder[0], SPRITE.shoulder[1], 1);
+    this.pivot.add(this.hand); this.char.add(this.body, this.pivot);
+    this.flashables = [this.body.material, this.hand.material];
     // Dạng ánh sáng khi Lao quang
     this.orb = V.upright(); const og = V.glow(2.4, 0xfff0b0, { upright: true, order: V.ORDER.fx }), oc = V.disc(0.3, 0xffffff, { upright: true, additive: true, order: V.ORDER.fx + 1 });
     this.orb.add(og, oc); og.position.y = oc.position.y = 0.8; this.orb.visible = false;
@@ -54,24 +68,18 @@ export class Hero {
     sc.add(this.shadow, this.aura, this.up, this.orb, this.reticle, this.aimG);
     this.syncVisual(0);
   }
-  // góc của hướng (dx,dz) trên màn hình (z bị nén theo góc nghiêng camera)
-  screenAngle(dx, dz) { return Math.atan2(-dz * Math.sin(V.VIEW.pitch), dx); }
   syncVisual(dt) {
     const L = this.lift, p = this.pos, f = this.face;
-    const ax = Math.abs(f.x), az = Math.abs(f.z);
-    const view = az > ax * 1.2 ? (f.z > 0 ? 'front' : 'back') : 'side';
-    if (Math.abs(f.x) > 0.2) this.flip = f.x < 0 ? -1 : 1; this.flip = this.flip || 1;
-    this.body.material.map = this.tex[view]; this.body.scale.x = view === 'side' ? this.flip : 1;
+    if (Math.abs(f.x) > 0.2) this.flip = f.x < 0 ? -1 : 1;
+    this.char.scale.x = this.flip;               // quay trái: lật cả hai lớp quanh điểm chân
     const bob = this.moving ? Math.abs(Math.sin(this.walkT * 12)) * 0.06 : Math.sin(performance.now() / 380) * 0.012;
     this.up.position.set(p.x, L * 1.8 + bob, p.z); this.up.scale.setScalar(1 + 0.2 * L);
-    V.setOrder(this.up, V.depthOrder(p.z));
+    V.setOrder(this.up, V.depthOrder(p.z));      // xếp trước/sau theo vị trí chân
     this.shadow.position.set(p.x, 0, p.z); this.shadow.scale.setScalar(1 - 0.25 * L); this.shadow.material.opacity = 0.35 - 0.15 * L;
     this.aura.position.set(p.x, 0, p.z); this.orb.position.set(p.x, 0, p.z);
-    // kiếm: tay đổi bên theo hướng nhìn; vung quanh hướng nhìn trên màn hình
-    const sa = this.screenAngle(f.x, f.z), hx = view === 'back' ? -0.32 : view === 'front' ? 0.32 : 0.3 * this.flip;
-    this.pivot.position.set(hx, 0.6, 0);
-    const rest = (view === 'side' ? this.flip : 1) > 0 ? -1.2 : -Math.PI + 1.2, s = this.combo.swing;
-    this.pivot.rotation.z = s ? sa + s.sign * (1.5 - 3.0 * ease(Math.min(1, s.t / (s.dur * 0.75)))) : rest;
+    // Chém: chỉ xoay lớp tay quanh vai, 0 -> -60 (giơ) -> 80 (chém) -> 0 độ trong 0,25 giây
+    const s = this.combo.swing, deg = s ? swingAngle(s.t) : 0;
+    this.pivot.rotation.z = (-deg * Math.PI) / 180;
     this.up.visible = !this.dash; this.orb.visible = !!this.dash;
     const as = this.aimSel; this.aimG.visible = !!as && this.state === 'free';
     if (this.aimG.visible) {
@@ -79,9 +87,9 @@ export class Hero {
       this.aimG.position.set(p.x, 0.05, p.z); this.aimG.rotation.y = V.angleOf(as.dir.x, as.dir.z);
       this.aimArc.visible = as.i === 0; this.aimLine.visible = as.i !== 0;
       if (as.i === 0) this.aimArc.scale.set(C.range[0] + 0.3, 1, C.range[0] + 0.3);
-      else { const len = as.i === 1 ? S.length : S.bodies * this.stats.bodyLength; this.aimLine.scale.set(len, as.i === 1 ? S.width : S.width, 1); }
+      else { const len = as.i === 1 ? S.length : S.bodies * this.stats.bodyLength; this.aimLine.scale.set(len, S.width, 1); }
     }
-    this.body.material.color.setScalar(this.flashT > 0 ? 4 : 1);
+    const fl = this.flashT > 0 ? 4 : 1; for (const m of this.flashables) m.color.setScalar(fl);
   }
 
   // ------------------------------------------------------------------ Tiện ích
