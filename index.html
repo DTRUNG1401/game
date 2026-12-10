@@ -5,62 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0e1118">
-  <title>Người Giữ Ngọn Đèn</title>
+  <meta name="theme-color" content="#14181f">
+  <title>Làng Xanh - HD-2D</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- Canvas 3D -->
   <div id="game"></div>
+
+  <!-- Lớp số sát thương + thanh máu -->
   <div id="fx-layer"></div>
-  <div id="flash"></div>
 
   <div id="hud">
-    <div class="bar hp" id="bar-hp"><i></i><span></span></div>
-    <div class="bar en" id="bar-en"><i></i><span></span></div>
+    <div class="portrait" id="portrait" title="Đổi nhân vật">A</div>
+    <div class="who"><b id="who-name">Aric</b><span id="who-role">Kiếm sĩ Lửa</span></div>
   </div>
-  <button id="btn-memory" type="button"></button>
-  <button id="btn-boss" type="button"></button>
   <div id="toast" role="status"></div>
-  <div id="objective"></div>
-  <div id="pagesinfo"></div>
-  <div id="guide"><i></i></div>
-  <button id="btn-act" type="button"></button>
-  <div id="banner"><b></b><span></span></div>
-  <div id="dialog"><b id="dl-who"></b><p id="dl-text"></p><i id="dl-next">&#9654;</i></div>
 
+  <!-- Điều khiển cảm ứng -->
   <div id="controls">
     <div id="stick-zone"></div>
     <div id="stick-base"><div id="stick-knob"></div></div>
+    <div id="skills"></div>
   </div>
-  <div id="skills"></div>
 
-  <!-- Chọn ký ức để đốt (game tạm dừng) -->
-  <div id="memory-choice" class="modal"><div class="card">
-    <h2 id="mc-title"></h2><p id="mc-hint" class="hint"></p>
-    <div id="mc-cards"></div><p id="mc-locked" class="locked"></p>
-    <div class="row"><button id="mc-reset" type="button"></button><button id="mc-cancel" type="button"></button></div>
-  </div></div>
-
-  <!-- Sổ ký ức -->
-  <div id="memory-journal" class="modal"><div class="card">
-    <h2 id="mj-title"></h2><ul id="mj-list"></ul>
-    <div class="row"><button id="mj-reset" type="button"></button><button id="mj-close" type="button"></button></div>
-  </div></div>
-
-  <!-- Hỏi lựa chọn (kết thúc, v.v.) -->
-  <div id="ask" class="modal"><div class="card">
-    <h2 id="ask-title"></h2><p id="ask-text" class="hint"></p><div class="row" id="ask-btns"></div>
-  </div></div>
-
+  <!-- Màn hình bắt đầu -->
   <div id="title">
     <div class="title-card">
-      <h1 id="t-name"></h1><p class="sub" id="t-stage"></p>
+      <h1>Làng Xanh</h1>
+      <p class="sub">Aric, Kiếm sĩ Lửa, và Trung, người giữ ngọn đèn · bản thử nghiệm HD-2D</p>
       <ul id="skill-list"></ul>
-      <div class="title-actions"><button id="btn-start" type="button"></button><button id="btn-continue" type="button"></button><button id="btn-train" type="button"></button></div>
-      <p class="help touch-only" id="t-help-touch"></p><p class="help desk-only" id="t-help-desk"></p>
+      <p class="help" id="switch-help"></p>
+      <button id="btn-start" type="button">Bắt đầu</button>
+      <p class="help touch-only">Xoay ngang điện thoại · Chạm giữ nửa trái màn hình để di chuyển</p>
+      <p class="help desk-only">WASD / mũi tên: di chuyển · J K L U (hoặc phím 1-4): kỹ năng</p>
     </div>
   </div>
-  <div id="rotate"><div class="rotate-icon">&#128241;</div><p id="rotate-text"></p></div>
+
+  <div id="rotate"><div class="rotate-icon">&#128241;</div><p>Hãy xoay ngang điện thoại để chơi</p></div>
   <div id="boot-error"></div>
 
   <script type="module" src="js/main.js"></script>
