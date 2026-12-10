@@ -92,6 +92,7 @@ function loop(now) {
   world.update(dt, camera);
   animals.update(dt, hero);
   hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
+  world.windU.hero.value.set(hero.pos.x, 0, hero.pos.z);
   state.shake *= Math.pow(0.0004, dt); if (state.shake < 0.002) state.shake = 0;
   state.flash *= Math.pow(0.002, dt);
   placeCamera(dt, false);

@@ -70,7 +70,7 @@ class Animal {
   update(dt, hero) {
     const sp = this.sp, hx = hero.pos.x - this.pos.x, hz = hero.pos.z - this.pos.z, d = Math.hypot(hx, hz);
     this.animT += dt; this.t -= dt;
-    if (d < sp.fear && this.state !== 'flee' && this.state !== 'fly') this.scare(hero.pos.x, hero.pos.z);
+    // Chỉ sợ khi nhân vật tấn công gần đó (xem Animals.scare); đi lại gần thì vẫn bình thản
     let fr = null, bob = 0, moving = 0;
 
     switch (this.state) {

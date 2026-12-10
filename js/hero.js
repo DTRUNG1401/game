@@ -187,6 +187,7 @@ export class Hero {
 
   // 2) Cầu Lửa
   fireball() {
+    this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 3);
     const a = this.aim(10, 40); this.face2(a);
     this.setPose('cast', 0.38); this.lock = 0.38;
     this.later(0.2, () => {
@@ -248,6 +249,7 @@ export class Hero {
 
   // 3) Lướt Gió
   dashSkill(ui) {
+    this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 4.5);
     const m = this.inputDir(ui) || this.face;
     const l = Math.hypot(m.x, m.z) || 1, a = { x: m.x / l, z: m.z / l };
     this.face2(a);
@@ -279,6 +281,7 @@ export class Hero {
 
   // 4) Phượng Hoàng Bùng Nổ
   ultimate() {
+    this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 9);
     const a = { x: this.face.x, z: this.face.z };
     this.setPose('cast', 0.62); this.lock = 1.05;
     const cx = this.pos.x, cz = this.pos.z, y = groundY(cx, cz);

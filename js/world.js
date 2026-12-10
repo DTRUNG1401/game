@@ -177,6 +177,7 @@ export class World {
     this.colliders = [];        // vòng tròn chặn đường {x, z, r}
     this.tintables = [];        // sprite chịu ánh lửa trại
     this.sway = [];             // cây đung đưa nhẹ
+    this.windU = { time: { value: 0 }, hero: { value: new THREE.Vector3(999, 0, 999) } };
     this.time = 0; this.fireX = FIRE.x; this.fireZ = FIRE.z;
     this.build();
   }
@@ -200,6 +201,26 @@ export class World {
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.scale.set(r * 2, r * 2, 1);
     this.scene.add(m);
     return m;
+  }
+  // Gió: cỏ/hoa/cây đung đưa, và cúi rạp ra xa khi nhân vật đi qua
+  wind(mat, amp = 0.12, push = 0.45) {
+    const U = this.windU;
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = U.time; sh.uniforms.uHero = U.hero;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uHero;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+          vec2 ip = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+          float hg = uv.y * uv.y;
+          float wv = sin(uTime * 1.7 + ip.x * 0.8 + ip.y * 0.6) + 0.5 * sin(uTime * 3.1 + ip.x * 1.7 - ip.y * 1.1);
+          vec2 dh = ip - uHero.xz; float dd = length(dh);
+          float ps = smoothstep(1.5, 0.15, dd);
+          transformed.x += (wv * ${amp.toFixed(3)} * hg + ps * ${push.toFixed(3)} * hg * (dh.x / max(dd, 0.05))) / instanceMatrix[0][0];
+          #endif`);
+    };
+    mat.customProgramCacheKey = () => 'wind' + amp + '_' + push;
+    return mat;
   }
   circle(x, z, r) { const c = { x, z, r }; this.colliders.push(c); return c; }
 
@@ -319,7 +340,7 @@ export class World {
     spots.forEach((list, k) => {
       const [w, h] = kindSize[k];
       const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0);
-      const m = new THREE.MeshBasicMaterial({ map: this.treeTex[k], alphaTest: 0.5, side: THREE.DoubleSide, color: SUN.clone().multiplyScalar(0.82) });
+      const m = this.wind(new THREE.MeshBasicMaterial({ map: this.treeTex[k], alphaTest: 0.5, side: THREE.DoubleSide, color: SUN.clone().multiplyScalar(0.82) }), 0.07, 0);
       const im = new THREE.InstancedMesh(g, m, list.length);
       const d = new THREE.Object3D();
       list.forEach(([x, y, z, s], i) => {
@@ -348,9 +369,9 @@ export class World {
   // --- Bụi, cỏ, hoa, đá, khúc gỗ, đèn
   buildProps() {
     const scene = this.scene, rnd = A.rng(777);
-    const inst = (texture, w, h, positions, scl = [0.8, 1.2]) => {
+    const inst = (texture, w, h, positions, scl = [0.8, 1.2], windAmp = 0.16) => {
       const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0);
-      const m = new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN });
+      const m = this.wind(new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN }), windAmp);
       const im = new THREE.InstancedMesh(g, m, positions.length); const d = new THREE.Object3D();
       positions.forEach(([x, z], i) => {
         const s = scl[0] + rnd() * (scl[1] - scl[0]);
@@ -370,15 +391,15 @@ export class World {
     inst(A.makeTuft(1, 0), 0.7, 0.6, meadow(170));
     inst(A.makeTuft(2, 1), 0.7, 0.6, meadow(120));
     inst(A.makeFern(5), 1.3, 0.8, meadow(30), [0.9, 1.5]);
-    inst(A.makeFlower('#ff9ec0'), 0.4, 0.6, meadow(40));
-    inst(A.makeFlower('#ffffff'), 0.4, 0.6, meadow(40));
-    inst(A.makeFlower('#ffd24a'), 0.4, 0.6, meadow(40));
-    inst(A.makeFlower('#8fb8ff'), 0.4, 0.6, meadow(22));
-    inst(A.makeMushroom(), 0.55, 0.5, meadow(14));
+    inst(A.makeFlower('#ff9ec0'), 0.4, 0.6, meadow(40), [0.8, 1.2], 0.1);
+    inst(A.makeFlower('#ffffff'), 0.4, 0.6, meadow(40), [0.8, 1.2], 0.1);
+    inst(A.makeFlower('#ffd24a'), 0.4, 0.6, meadow(40), [0.8, 1.2], 0.1);
+    inst(A.makeFlower('#8fb8ff'), 0.4, 0.6, meadow(22), [0.8, 1.2], 0.1);
+    inst(A.makeMushroom(), 0.55, 0.5, meadow(14), [0.8, 1.2], 0.02);
     // lau sậy/cỏ cao ven ao
     const reeds = [];
     for (let i = 0; i < 70; i++) { const a = rnd() * Math.PI * 2; const px = POND.cx + Math.cos(a) * (POND.rx + 0.6 + rnd() * 0.7), pz = POND.cz + Math.sin(a) * (POND.rz + 0.5 + rnd() * 0.7); if (pz > PLAY.zmin + 0.4 && !onBridge(px, pz)) reeds.push([px, pz]); }
-    inst(A.makeTuft(9, 1), 0.9, 0.9, reeds, [1.0, 1.6]);
+    inst(A.makeTuft(9, 1), 0.9, 0.9, reeds, [1.0, 1.6], 0.22);
 
     // Bụi cây có thể va chạm
     const bushTex = [A.makeBush(1, '#ff8fb0'), A.makeBush(2, null), A.makeBush(3, '#ffe066')];
@@ -586,7 +607,7 @@ export class World {
   update(dt, camera) {
     this.time += dt;
     const t = this.time;
-    this.waterU.time.value = t;
+    this.waterU.time.value = t; this.windU.time.value = t;
     this.ambientMat.uniforms.time.value = t;
     // lửa: nhấp nháy + đổi khung hình
     const fl = 0.85 + 0.15 * Math.sin(t * 17) + 0.08 * Math.sin(t * 29 + 1);
