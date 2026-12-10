@@ -5,10 +5,10 @@ import { TILT, PITCH, DUMMY_SPOTS, groundY, PLAY } from './world.js';
 import { Particles } from './fx.js';
 
 export const SKILLS = [
-  { name: 'Chém Nguyệt', desc: 'Một nhát chém hình trăng khuyết trước mặt', cd: 0.7 },
-  { name: 'Cầu Lửa', desc: 'Bắn quả cầu lửa, nổ lan khi trúng đích', cd: 2.4 },
-  { name: 'Lướt Gió', desc: 'Lao nhanh về phía trước, để lại tàn ảnh', cd: 2.8 },
-  { name: 'Phượng Hoàng Bùng Nổ', desc: 'Dồn lực rồi bùng nổ cột lửa diện rộng', cd: 9 },
+  { name: 'Chém Nguyệt', cost: 8, desc: 'Một nhát chém hình trăng khuyết trước mặt', cd: 0.7 },
+  { name: 'Cầu Lửa', cost: 18, desc: 'Bắn quả cầu lửa, nổ lan khi trúng đích', cd: 2.4 },
+  { name: 'Lướt Gió', cost: 14, desc: 'Lao nhanh về phía trước, để lại tàn ảnh', cd: 2.8 },
+  { name: 'Phượng Hoàng Bùng Nổ', cost: 55, desc: 'Dồn lực rồi bùng nổ cột lửa diện rộng', cd: 9 },
 ];
 
 const SPEED = 4.4;
@@ -63,6 +63,7 @@ export class Hero {
     this.footRing = this.flat(this.t.ring, 1.5, 0xff9a40, 0.4, 0.06); scene.add(this.footRing);
     this.auraLight = new THREE.PointLight(0xff8a3a, 1.2, 6, 1.5); scene.add(this.auraLight);
     this.energy = 0.35; this.emberT = 0;
+    this.maxEn = 100; this.en = 100;
     this.maxHp = 100; this.hp = 100; this.invuln = 0; this.sinceHit = 99; this.dead = false; this.deadT = 0;
     this.setFrame(1, 0);
   }
@@ -103,7 +104,7 @@ export class Hero {
   }
   heal(n) { if (!this.dead) this.hp = Math.min(this.maxHp, this.hp + n); }
   respawn() {
-    this.dead = false; this.hp = this.maxHp; this.invuln = 1.5; this.pos.set(0.5, 0, 6.5); this.lock = 0; this.mesh.rotation.z = 0;
+    this.dead = false; this.hp = this.maxHp; this.en = this.maxEn; this.invuln = 1.5; this.pos.set(0.5, 0, 6.5); this.lock = 0; this.mesh.rotation.z = 0;
     this.hooks.onRespawn && this.hooks.onRespawn();
   }
   setPose(p, t) { this.pose = p; this.poseT = t; this.poseDur = Math.max(t, 0.001); }
@@ -135,6 +136,8 @@ export class Hero {
   // ------------------------------------------------------------------ Kỹ năng
   useSkill(i, ui) {
     if (this.dead || this.cd[i] > 0 || this.lock > 0 || this.ultState) return false;
+    if (this.en < SKILLS[i].cost) { this.hooks.noEnergy && this.hooks.noEnergy(); return false; }
+    this.en -= SKILLS[i].cost; this.enT = 0;
     [this.slash, this.fireball, this.dashSkill, this.ultimate][i].call(this, ui);
     this.cd[i] = SKILLS[i].cd;
     return true;
@@ -364,6 +367,12 @@ export class Hero {
     this.mesh.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.shadow.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z + 0.05);
 
+    // Năng lượng: hồi dần sau khi ngừng dùng chiêu, nhanh hơn gần lửa trại
+    this.enT = (this.enT ?? 0) + dt;
+    if (!this.dead && this.enT > 0.6) {
+      const nearF = Math.hypot(this.pos.x - this.world.fireX, this.pos.z - this.world.fireZ) < 3.4;
+      this.en = Math.min(this.maxEn, this.en + (nearF ? 22 : 11) * dt);
+    }
     // Máu: nháy khi bị đánh, hồi gần lửa trại / sau một lúc không bị đánh, ngã khi hết máu
     this.invuln = Math.max(0, this.invuln - dt); this.sinceHit += dt;
     if (!this.dead) {

@@ -86,7 +86,7 @@ let toastT = null;
 UI.toast = (text, ms = 2600) => { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); };
 
 // ---- Màn hình bắt đầu
-$('skill-list').innerHTML = SKILLS.map((s, i) => `<li><img src="${icons[i]}" alt=""><b>${s.name}</b><span>${s.desc}</span><kbd>${['J', 'K', 'L', 'U'][i]}</kbd></li>`).join('');
+$('skill-list').innerHTML = SKILLS.map((s, i) => `<li><img src="${icons[i]}" alt=""><b>${s.name}</b><span>${s.desc} · ${s.cost} năng lượng</span><kbd>${['J', 'K', 'L', 'U'][i]}</kbd></li>`).join('');
 $('btn-start').addEventListener('click', () => {
   if (isTouch) {
     try {
@@ -108,3 +108,13 @@ UI.setHp = (hp, max) => {
   f.style.width = Math.max(0, (hp / max) * 100) + '%'; t.textContent = v + '/' + max;
   f.parentNode.classList.toggle('low', hp / max < 0.3);
 };
+
+// Thanh năng lượng + nút kỹ năng mờ đi khi thiếu năng lượng
+let lastEn = -1;
+UI.setEn = (en, max) => {
+  const v = Math.floor(en); if (v === lastEn) return; lastEn = v;
+  const f = $('en-fill'), t = $('en-text'); if (!f) return;
+  f.style.width = (en / max) * 100 + '%'; t.textContent = v + '/' + max;
+};
+const costState = [true, true, true, true];
+UI.setCost = (i, ok) => { if (costState[i] === ok) return; costState[i] = ok; buttons[i].classList.toggle('noen', !ok); };

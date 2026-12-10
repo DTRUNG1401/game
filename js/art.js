@@ -76,19 +76,28 @@ const K = {
 };
 
 function sword(c, x0, y0, x1, y1) {
-  line(c, x0, y0, x1, y1, K.bladeD, 3);
-  line(c, x0, y0 - 1, x1, y1 - 1, K.blade, 1);
-  // vệt lửa âm ỉ dọc lưỡi kiếm
-  for (let k = 0.35; k < 1; k += 0.22) { const ex = Math.round(x0 + (x1 - x0) * k), ey = Math.round(y0 + (y1 - y0) * k) + 1; P(c, ex, ey, K.fire); P(c, ex + 1, ey, K.fireL); }
-  P(c, x1, y1, '#fff4c2');
-  // chuôi + tay cầm vàng ở đầu x0,y0
+  // Kiếm: chuôi quấn da + đốc tròn, chắn kiếm vàng, thân kiếm có rãnh và mũi nhọn, lửa âm ỉ dọc lưỡi
   const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
-  const nx = -dy / l, ny = dx / l;
-  const gx = x0 + (dx / l) * 2, gy = y0 + (dy / l) * 2;
-  line(c, gx - nx * 3, gy - ny * 3, gx + nx * 3, gy + ny * 3, K.gold, 1);
-  P(c, gx + nx * 3, gy + ny * 3, K.goldD);
-  line(c, x0, y0, x0 - (dx / l) * 3, y0 - (dy / l) * 3, K.belt, 2);
-  P(c, x0 - (dx / l) * 4, y0 - (dy / l) * 4, K.gold);
+  const ux = dx / l, uy = dy / l, nx = -uy, ny = ux;
+  const at = (t, o = 0) => [x0 + ux * t + nx * o, y0 + uy * t + ny * o];
+  const pt = (t, o, col) => { const [px, py] = at(t, o); P(c, px, py, col); };
+  // chuôi + đốc
+  line(c, ...at(-5), ...at(0), K.belt, 2);
+  for (let t = -4; t < 0; t += 2) { pt(t, 1, K.bootD); pt(t, -1, K.glove); }
+  const [qx, qy] = at(-6); R(c, qx - 1, qy - 1, 3, 3, K.gold); P(c, qx, qy, K.fire); P(c, qx - 1, qy - 1, K.fireL);
+  // chắn kiếm
+  line(c, ...at(1, -4), ...at(1, 4), K.gold, 2);
+  pt(1, -5, K.goldD); pt(1, 5, K.goldD); pt(0, -4, K.fireL); pt(1, 0, K.fire);
+  // thân kiếm
+  const bl = l - 2, body = bl * 0.86;
+  line(c, ...at(3, 0), ...at(3 + body, 0), K.steel, 3);          // thân
+  line(c, ...at(3, -1), ...at(3 + body, -1), '#ffffff', 1);        // mép sáng
+  line(c, ...at(3, 1), ...at(3 + body, 1), K.steelD, 1);           // mép tối
+  line(c, ...at(5, 0), ...at(2 + body * 0.9, 0), '#9fb0d0', 1);   // rãnh giữa
+  line(c, ...at(3 + body, 0), ...at(l + 1, 0), '#ffffff', 2);      // mũi nhọn
+  pt(l + 2, 0, '#fff4c2');
+  // lửa âm ỉ dọc lưỡi
+  for (let t = 6; t < bl; t += 4) { pt(t, 2, K.fire); if ((t / 4) % 2) pt(t + 1, 2, K.fireL); }
 }
 
 function drawSide(c, pose) {

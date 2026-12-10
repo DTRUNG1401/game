@@ -109,3 +109,8 @@ body.touch #skill-list kbd { display: none; }
 .hp em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 0.72em; font-weight: 700; text-shadow: 0 1px 2px #000; }
 @keyframes hpLow { to { filter: brightness(1.5); } }
 .dmg.hurt { color: #ff5a4a; }
+
+.en { position: relative; margin-top: 2px; width: clamp(90px, 22vh, 130px); height: clamp(7px, 2.2vh, 10px); background: rgba(8, 12, 24, 0.85); border: 1px solid #1a1220; }
+.en i { display: block; height: 100%; width: 100%; background: linear-gradient(#8fd8ff, #2f7fe0); transition: width 0.1s; }
+.en em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 0.62em; font-weight: 700; text-shadow: 0 1px 2px #000; }
+.skill.noen, button.noen { filter: grayscale(0.7) brightness(0.65); }
