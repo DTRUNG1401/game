@@ -48,7 +48,10 @@ export class Hero {
     this.reticle.add(V.ring(0.85, 0.95, 0xffd35a, { additive: true, order: V.ORDER.over }), V.ring(0.4, 0.46, 0xfff0b0, { additive: true, order: V.ORDER.over }), V.disc(0.08, 0xffffff, { additive: true, order: V.ORDER.over }));
     for (let i = 0; i < 4; i++) { const t = V.rect(0.3, 0.07, 0xffd35a, { additive: true, order: V.ORDER.over }); t.position.set(Math.cos(i * 1.5708) * 1.15, 0, Math.sin(i * 1.5708) * 1.15); t.rotation.y = -i * 1.5708; this.reticle.add(t); }
     this.reticle.visible = false;
-    sc.add(this.shadow, this.aura, this.up, this.orb, this.reticle);
+    // Xem trước hướng khi giữ-kéo nút chiêu
+    this.aimG = new THREE.Group(); this.aimLine = V.beam(1, 1, 0xffe08a, { opacity: 0.55, order: V.ORDER.shadow + 1 });
+    this.aimArc = V.arc(0.6, 1, 130, 0xffe08a, { additive: true, opacity: 0.5, order: V.ORDER.shadow + 1 }); this.aimG.add(this.aimLine, this.aimArc); this.aimG.visible = false;
+    sc.add(this.shadow, this.aura, this.up, this.orb, this.reticle, this.aimG);
     this.syncVisual(0);
   }
   // góc của hướng (dx,dz) trên màn hình (z bị nén theo góc nghiêng camera)
@@ -70,6 +73,14 @@ export class Hero {
     const rest = (view === 'side' ? this.flip : 1) > 0 ? -1.2 : -Math.PI + 1.2, s = this.combo.swing;
     this.pivot.rotation.z = s ? sa + s.sign * (1.5 - 3.0 * ease(Math.min(1, s.t / (s.dur * 0.75)))) : rest;
     this.up.visible = !this.dash; this.orb.visible = !!this.dash;
+    const as = this.aimSel; this.aimG.visible = !!as && this.state === 'free';
+    if (this.aimG.visible) {
+      const S = this.skills[as.i], C = this.skills[0].combo;
+      this.aimG.position.set(p.x, 0.05, p.z); this.aimG.rotation.y = V.angleOf(as.dir.x, as.dir.z);
+      this.aimArc.visible = as.i === 0; this.aimLine.visible = as.i !== 0;
+      if (as.i === 0) this.aimArc.scale.set(C.range[0] + 0.3, 1, C.range[0] + 0.3);
+      else { const len = as.i === 1 ? S.length : S.bodies * this.stats.bodyLength; this.aimLine.scale.set(len, as.i === 1 ? S.width : S.width, 1); }
+    }
     this.body.material.color.setScalar(this.flashT > 0 ? 4 : 1);
   }
 
@@ -108,7 +119,26 @@ export class Hero {
   heal(v) { this.hp = Math.min(this.stats.maxHp, this.hp + v); }
   restoreEnergy(v = this.stats.maxEnergy) { this.energy = Math.min(this.stats.maxEnergy, this.energy + v); }
 
-  useSkill(i) {
+  // Chọn hướng tung chiêu: aim.mode = 'dir' (kéo nút), 'auto' (chạm nút: địch gần nhất), 'key' (phím tắt: hướng nhìn + tự ngắm nhẹ)
+  nearest(range) {
+    let best = null, bd = range;
+    for (const e of this.alive()) { const d = Math.hypot(e.x - this.pos.x, e.z - this.pos.z) - e.r; if (d < bd) { bd = d; best = e; } }
+    return best;
+  }
+  pickDir(range, assistDeg, autoRange, fallback = this.face) {
+    const a = this.aimReq || { mode: 'key' };
+    if (a.mode === 'dir') return { x: a.x, z: a.z };
+    if (a.mode === 'auto') {
+      const e = this.nearest(autoRange);
+      if (e) { const dx = e.x - this.pos.x, dz = e.z - this.pos.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; }
+      return { ...fallback };
+    }
+    return assistDeg ? this.aim(range, assistDeg) : { ...fallback };
+  }
+  setAim(i, dir) { this.aimSel = dir ? { i, dir } : null; }
+
+  useSkill(i, aim = { mode: 'key' }) {
+    this.aimReq = aim;
     if (this.hp <= 0) return false;
     if (i === 0) return this.slashSkill();
     if (this.state !== 'free' || this.lock > 0 || this.cd[i] > 0) return false;
@@ -124,7 +154,7 @@ export class Hero {
   }
   startSwing(i) {
     const S = this.skills[0].combo, c = this.combo;
-    const a = this.aim(S.range[i] + 1, 60); this.setFace(a);
+    const a = this.pickDir(S.range[i] + 1, 60, this.stats.autoAimRange[0]); this.setFace(a);
     c.i = i; c.window = 0; c.queued = false; c.swing = { i, t: 0, dur: S.recover[i], hit: false, sign: i % 2 ? -1 : 1 };
     this.ctx.ui.setCombo(i + 1);
     this.tryMove(a.x * S.lunge[i], a.z * S.lunge[i]);
@@ -157,7 +187,7 @@ export class Hero {
   // ------------------------------------------------------------------ 2) Tia sáng (xuyên)
   beamSkill() {
     const S = this.skills[1]; if (!this.spend(S.cost)) return false;
-    const a = this.aim(S.length, this.stats.aimAssistDeg); this.setFace(a);
+    const a = this.pickDir(S.length, this.stats.aimAssistDeg, this.stats.autoAimRange[1]); this.setFace(a);
     this.cd[1] = S.cd; this.lock = S.windup + 0.12; this.state = 'free';
     const o = { x: this.pos.x, z: this.pos.z };
     // tụ sáng trước khi bắn
@@ -183,7 +213,7 @@ export class Hero {
   // ------------------------------------------------------------------ 3) Lao quang (bất tử khi lao)
   dashSkill() {
     const S = this.skills[2]; if (!this.spend(S.cost)) return false;
-    const m = this.inputDir(this.ctx.ui) || this.face, l = Math.hypot(m.x, m.z) || 1, a = { x: m.x / l, z: m.z / l }; this.setFace(a);
+    const m = this.pickDir(0, 0, this.stats.autoAimRange[2], this.inputDir(this.ctx.ui) || this.face), l = Math.hypot(m.x, m.z) || 1, a = { x: m.x / l, z: m.z / l }; this.setFace(a);
     this.cd[2] = S.cd; this.invuln = true; this.state = 'dash';
     this.dash = { dx: a.x, dz: a.z, t: 0, dur: S.duration, dist: S.bodies * this.stats.bodyLength, moved: 0, sx: this.pos.x, sz: this.pos.z, hit: new Set(), ghost: 0 };
     this.ctx.particles.burst(this.pos.x, this.pos.z, 16, 4, { size: 0.25 });
@@ -277,7 +307,8 @@ export class Hero {
     else if (!c.swing && this.lock <= 0 && this.state === 'free') {
       const m = ui.move();
       if (Math.hypot(m.x, m.z) > 0.2) {
-        const sp = this.stats.speed * dt; this.tryMove(m.x * sp, m.z * sp); this.setFace(m); this.moving = true; this.walkT += dt;
+        const sp = this.stats.speed * dt; this.tryMove(m.x * sp, m.z * sp); // m dài 0..1: cần ảo nghiêng ít thì đi chậm
+        this.setFace(m); this.moving = true; this.walkT += dt;
       }
     }
     for (let i = this.fx.length - 1; i >= 0; i--) if (!this.fx[i](dt)) this.fx.splice(i, 1);

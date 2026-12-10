@@ -1,6 +1,6 @@
 # Người Giữ Ngọn Đèn
 
-Nhập vai hành động 2D, góc nhìn nghiêng từ trên xuống (chỉnh `CAMERA.pitchDeg` trong `js/data/hero.js`: 90 = thẳng từ trên, nhỏ hơn = nhìn ngang hơn). Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera trực giao), HTML/CSS/JS thuần, không cần build.
+Nhập vai hành động 2D, góc nhìn nghiêng từ trên xuống kiểu MOBA, camera cố định nghiêng 50° bám theo Trung (chỉnh `CAMERA` trong `js/data/hero.js`). Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera trực giao), HTML/CSS/JS thuần, không cần build.
 Cần trình duyệt có WebGL. Mọi chữ trong game là tiếng Việt.
 
 ## Chạy thử
@@ -19,12 +19,14 @@ python3 -m http.server 8000   # rồi mở http://localhost:8000  (thêm ?touch=
 
 | | Bàn phím | Cảm ứng |
 |---|---|---|
-| Di chuyển | WASD / mũi tên | Chạm giữ nửa trái màn hình |
+| Di chuyển | WASD / mũi tên | Cần ảo nửa trái (mọi hướng) |
 | Chém kiếm | J (hoặc 1) | Nút 1 |
 | Tia sáng | K (hoặc 2) | Nút 2 |
 | Lao quang | L (hoặc 3) | Nút 3 |
 | Bừng Sáng | I (hoặc 4) | Nút 4 |
 | Sổ ký ức | M | Nút "Ký ức" |
+
+Cảm ứng: **chạm** nút chiêu = tự nhắm địch gần nhất; **giữ và kéo** = chọn hướng (có vạch xem trước), thả tay để tung chiêu. Khi đang Bừng Sáng, cần ảo điều khiển vòng ngắm.
 
 ## Dữ liệu dễ sửa (`js/data/`)
 

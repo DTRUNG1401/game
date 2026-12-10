@@ -66,7 +66,8 @@ const ctx = { scene, arena, particles, hooks, ui: UI, memory, enemies: [], askMe
 ctx.enemies = ARENAS.training.enemies.map((e) => spawnEnemy(ctx, e));
 const hero = new Hero(ctx, ARENAS.training.spawn);
 
-UI.onSkill = (i) => { if (!hero.useSkill(i)) UI.flashSkill(i); };
+UI.onSkill = (i, aim) => { if (!hero.useSkill(i, aim)) UI.flashSkill(i); };
+UI.onAim = (i, dir) => hero.setAim(i, dir);
 UI.onStart = () => { UI.toast(T.tutorial, 4200); };
 UI.onJournal = () => {
   state.paused = true;

@@ -51,7 +51,7 @@ body.playing #btn-memory { display: block; }
 /* Ô kỹ năng: hàng ngang giữa dưới (máy tính), cung quanh ngón cái (cảm ứng) */
 #skills { position: fixed; display: none; z-index: 4; }
 body.playing #skills { display: flex; gap: 10px; left: 50%; bottom: calc(var(--safe-b) + 10px); transform: translateX(-50%); }
-body.touch.playing #skills { display: block; transform: none; left: auto; right: calc(var(--safe-r) + 14px); bottom: calc(var(--safe-b) + 12px); width: calc(var(--s) * 2.5); height: calc(var(--s) * 2.5); }
+body.touch.playing #skills { display: block; transform: none; left: auto; gap: 0; right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 10px); width: calc(var(--s) * 2.8); height: calc(var(--s) * 2.8); }
 .skill { position: relative; width: var(--s); height: var(--s); padding: 0; border-radius: 50%; border: 3px solid rgba(241, 230, 196, 0.75); background: rgba(24, 20, 16, 0.65); touch-action: none; overflow: hidden; color: #fff; cursor: pointer; }
 body.touch .skill { position: absolute; }
 .skill img { position: absolute; inset: 16%; width: 68%; height: 68%; }
@@ -64,10 +64,11 @@ body.touch .skill { position: absolute; }
 .skill.down { transform: scale(0.92); background: rgba(232, 184, 74, 0.7); }
 .skill.deny { animation: deny 0.25s; }
 @keyframes deny { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-body.touch .skill.s0 { width: calc(var(--s) * 1.12); height: calc(var(--s) * 1.12); right: 0; bottom: 0; border-color: var(--gold); }
-body.touch .skill.s1 { right: calc(var(--s) * 1.3); bottom: calc(var(--s) * 0.02); }
-body.touch .skill.s2 { right: calc(var(--s) * 1.02); bottom: calc(var(--s) * 1.18); }
-body.touch .skill.s3 { right: 0; bottom: calc(var(--s) * 1.4); border-color: #fff0b0; }
+/* Nút Chém to ở góc, 3 nút còn lại xếp cung tròn bán kính 1.65 nút quanh nó (góc 5, 45, 85 độ) */
+body.touch .skill.s0 { width: calc(var(--s) * 1.2); height: calc(var(--s) * 1.2); right: 0; bottom: 0; border-color: var(--gold); }
+body.touch .skill.s1 { right: calc(var(--s) * 1.743); bottom: calc(var(--s) * 0.244); }
+body.touch .skill.s2 { right: calc(var(--s) * 1.267); bottom: calc(var(--s) * 1.267); }
+body.touch .skill.s3 { right: calc(var(--s) * 0.244); bottom: calc(var(--s) * 1.743); border-color: #fff0b0; }
 
 /* Hộp thoại chọn ký ức, sổ ký ức */
 .modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 8, 14, 0.78); z-index: 30; }

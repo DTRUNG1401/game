@@ -1,15 +1,15 @@
 /* Giao diện DOM: thanh máu/năng lượng, ô kỹ năng đếm hồi chiêu, joystick, bàn phím, bảng chọn ký ức, sổ ký ức. */
 import { SKILLS } from './data/hero.js';
 import { T } from './data/text.js';
-import { skillIcon } from './visuals.js';
+import { skillIcon, VIEW } from './visuals.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || /[?&]touch=1/.test(location.search);
 if (isTouch) document.body.classList.add('touch');
 
 export const UI = {
-  isTouch, started: false, modal: false, stick: { x: 0, y: 0 }, keys: new Set(), onSkill: null, onStart: null, onJournal: null,
-  // Di chuyển 8 hướng: bàn phím hoặc joystick (làm tròn về 45 độ)
+  isTouch, started: false, modal: false, stick: { x: 0, y: 0 }, keys: new Set(), onSkill: null, onAim: null, onStart: null, onJournal: null,
+  // Bàn phím: 8 hướng. Cần ảo: mọi hướng (độ dài vector = tốc độ 0..1)
   move() {
     if (this.modal) return { x: 0, z: 0 };
     let x = 0, z = 0; const k = this.keys;
@@ -18,9 +18,10 @@ export const UI = {
     if (k.has('ArrowUp') || k.has('KeyW')) z -= 1;
     if (k.has('ArrowDown') || k.has('KeyS')) z += 1;
     if (x || z) { const l = Math.hypot(x, z); return { x: x / l, z: z / l }; }
-    if (Math.hypot(this.stick.x, this.stick.y) < 0.3) return { x: 0, z: 0 };
-    const a = Math.round(Math.atan2(this.stick.y, this.stick.x) / (Math.PI / 4)) * (Math.PI / 4);
-    return { x: Math.cos(a), z: Math.sin(a) };
+    const m = Math.hypot(this.stick.x, this.stick.y), DEAD = 0.15;       // cần ảo: mọi hướng, tốc độ theo độ nghiêng
+    if (m < DEAD) return { x: 0, z: 0 };
+    const f = Math.min(1, (m - DEAD) / (1 - DEAD)) / m;
+    return { x: this.stick.x * f, z: this.stick.y * f };
   },
 };
 
@@ -65,9 +66,26 @@ const buttons = SKILLS.map((s, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'skill s' + i; b.setAttribute('aria-label', s.name);
   b.innerHTML = `<img src="${skillIcon(s.id)}" alt=""><span class="key">${s.key}</span>${s.cost ? `<span class="cost">${s.cost}</span>` : ''}<span class="cdnum"></span>${i === 0 ? '<span class="combo"></span>' : ''}`;
-  b.addEventListener('pointerdown', (e) => { b.classList.add('down'); if (UI.started && !UI.modal && UI.onSkill) UI.onSkill(i); e.preventDefault(); });
-  const up = () => b.classList.remove('down');
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, up);
+  // Chạm: tự nhắm địch gần nhất. Giữ và kéo: chọn hướng, thả tay để tung chiêu.
+  let drag = null; const DRAG_PX = 16;
+  const dirOf = (e) => { const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0, z = dy / Math.sin(VIEW.pitch), l = Math.hypot(dx, z) || 1; return { mode: 'dir', x: dx / l, z: z / l }; };
+  b.addEventListener('pointerdown', (e) => {
+    if (!UI.started || UI.modal || drag) return;
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dir: null }; b.classList.add('down');
+    try { b.setPointerCapture(e.pointerId); } catch (_) { /* bỏ qua */ }
+    e.preventDefault();
+  });
+  b.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > DRAG_PX) { drag.dir = dirOf(e); if (UI.onAim && s.id !== 'bung') UI.onAim(i, drag.dir); }
+    e.preventDefault();
+  });
+  const end = (e, cast) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null; b.classList.remove('down'); if (UI.onAim) UI.onAim(i, null);
+    if (cast && UI.started && !UI.modal && UI.onSkill) UI.onSkill(i, d.dir && s.id !== 'bung' ? d.dir : { mode: 'auto' });
+  };
+  b.addEventListener('pointerup', (e) => end(e, true)); b.addEventListener('pointercancel', (e) => end(e, false));
   $('skills').appendChild(b); return b;
 });
 const lastCd = [-1, -1, -1, -1];
@@ -137,7 +155,7 @@ addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (UI.modal) { if (choiceKeys) choiceKeys(e.code); else if (e.code === 'Escape' || e.code === 'KeyM') closeJournal(); return; }
   UI.keys.add(e.code);
-  if (!e.repeat && e.code in KEYMAP && UI.started && UI.onSkill) UI.onSkill(KEYMAP[e.code]);
+  if (!e.repeat && e.code in KEYMAP && UI.started && UI.onSkill) UI.onSkill(KEYMAP[e.code], { mode: 'key' });
   if (!e.repeat && e.code === 'KeyM' && UI.started && UI.onJournal) UI.onJournal();
 });
 addEventListener('keyup', (e) => UI.keys.delete(e.code));

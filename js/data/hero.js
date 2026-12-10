@@ -7,7 +7,8 @@ export const HERO = {
   speed: 4.6,          // đơn vị thế giới / giây
   radius: 0.38,
   bodyLength: 1.0,     // "một thân người" (dùng cho tầm Lao quang)
-  aimAssistDeg: 14,    // tự ngắm nhẹ về phía kẻ địch gần hướng nhìn
+  aimAssistDeg: 14,    // phím tắt trên máy tính: tự ngắm nhẹ về phía kẻ địch gần hướng nhìn
+  autoAimRange: [8, 16, 10], // chạm nút chiêu: tự nhắm địch gần nhất trong tầm này (Chém, Tia sáng, Lao quang)
   flyDuration: 4,      // giây Bừng Sáng (chương 4 nâng lên 6)
 };
 
@@ -45,5 +46,5 @@ export const SKILLS = [
 // Sân tập: năng lượng tự hồi (ngoài sân tập chỉ cột đèn lồng mới hồi).
 export const TRAINING = { enabled: true, energyRegen: 12 };
 
-// Camera: góc nghiêng so với mặt ngang (90 = nhìn thẳng từ trên xuống, càng nhỏ càng nhìn ngang) và chiều cao khung nhìn.
-export const CAMERA = { pitchDeg: 34, height: 8 };
+// Camera kiểu MOBA, cố định, bám theo Trung. Góc nghiêng so với mặt ngang (90 = nhìn thẳng từ trên xuống, càng nhỏ càng nhìn ngang) và chiều cao khung nhìn.
+export const CAMERA = { pitchDeg: 50, height: 8.5 };
