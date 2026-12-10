@@ -626,13 +626,41 @@ export function makeHouse(roof = '#b8452f', seed = 1) {
 }
 
 export function makeWell() {
-  const [c, x] = cv(32, 38), r = rng(5);
-  R(x, 6, 18, 20, 16, '#9a9fa5'); R(x, 6, 18, 5, 16, '#b8bdc2'); R(x, 21, 18, 5, 16, '#767b81');
-  for (let i = 0; i < 12; i++) R(x, 6 + (i % 4) * 5, 20 + ((i / 4) | 0) * 5, 4, 1, '#6a6f75');
-  R(x, 5, 16, 22, 3, '#c4c9ce'); R(x, 8, 17, 16, 2, '#2a4a5a');
-  R(x, 7, 5, 2, 14, '#6a4326'); R(x, 23, 5, 2, 14, '#6a4326');
-  for (let yy = 1; yy < 6; yy++) { const half = 12 - yy * 2 + 3; R(x, 16 - half, yy + 1, half * 2, 1, yy < 3 ? '#c0442e' : '#8e2e20'); }
-  line(x, 16, 7, 16, 14, '#3a2312', 1); R(x, 14, 14, 4, 3, '#7a5230');
+  const [c, x] = cv(40, 44), r = rng(5);
+  // thành giếng xây đá: các hàng gạch so le
+  R(x, 5, 30, 30, 13, '#8f949b');
+  for (let row = 0; row < 3; row++) {
+    const y = 31 + row * 4, off = row % 2 ? 4 : 0;
+    R(x, 5, y + 3, 30, 1, '#5d6269');
+    for (let bx = 5 - off; bx < 35; bx += 8) {
+      const x0 = Math.max(5, bx), x1 = Math.min(35, bx + 8);
+      R(x, x0, y, x1 - x0, 3, row === 1 ? '#a3a8af' : '#9a9fa6'); R(x, x0, y, x1 - x0, 1, '#b9bec5');
+      if (bx > 5) R(x, bx, y, 1, 4, '#5d6269');
+    }
+  }
+  R(x, 5, 30, 4, 13, '#b4b9c0'); R(x, 31, 30, 4, 13, '#6c7178');
+  for (let i = 0; i < 14; i++) P(x, 6 + (r() * 28 | 0), 30 + (r() * 12 | 0), r() < 0.5 ? '#6f8a4a' : '#7c8188');
+  // miệng giếng: viền đá + mặt nước
+  R(x, 4, 27, 32, 4, '#c5cad0'); R(x, 4, 27, 32, 1, '#dfe3e7'); R(x, 4, 30, 32, 1, '#7a7f86');
+  R(x, 7, 28, 26, 2, '#1d3a4a'); R(x, 9, 28, 10, 1, '#3d7a96');
+  // hai trụ gỗ đỡ mái
+  R(x, 6, 12, 4, 18, '#6a4326'); R(x, 6, 12, 1, 18, '#8a5c34'); R(x, 9, 12, 1, 18, '#4a2b14');
+  R(x, 30, 12, 4, 18, '#6a4326'); R(x, 30, 12, 1, 18, '#8a5c34'); R(x, 33, 12, 1, 18, '#4a2b14');
+  // trục cuốn + dây + gàu
+  R(x, 8, 15, 24, 2, '#8a5c34'); R(x, 8, 15, 24, 1, '#b07a42'); R(x, 13, 14, 14, 4, '#7a5230'); R(x, 13, 14, 14, 1, '#a9743f');
+  R(x, 19, 18, 1, 8, '#d8c48a'); R(x, 21, 18, 1, 8, '#b8a46a');
+  R(x, 17, 24, 6, 4, '#7a5230'); R(x, 17, 24, 6, 1, '#a9743f'); R(x, 17, 26, 6, 1, '#4a4f58');
+  R(x, 33, 14, 5, 2, '#6a4326'); R(x, 37, 12, 2, 6, '#8a5c34'); // tay quay
+  // mái ngói đỏ hai dốc
+  for (let yy = 0; yy < 11; yy++) {
+    const half = 7 + yy * 1.45, x0 = Math.round(20 - half), w = Math.round(half * 2);
+    const base = yy % 3 === 2 ? '#8e2e20' : '#c0442e';
+    R(x, x0, 1 + yy, w, 1, base);
+    if (yy % 3 === 2) for (let k = x0 + 2; k < x0 + w - 1; k += 4) P(x, k, 1 + yy, '#6e2016');
+    P(x, x0, 1 + yy, '#e06a4c'); P(x, x0 + w - 1, 1 + yy, '#6e2016');
+  }
+  R(x, 11, 0, 18, 2, '#e06a4c'); R(x, 11, 1, 18, 1, '#a63826');
+  R(x, 3, 11, 34, 2, '#6a2418'); R(x, 3, 11, 34, 1, '#8e2e20');
   return tex(c);
 }
 
