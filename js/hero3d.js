@@ -138,15 +138,22 @@ export class HeroRig {
       const f = s.fly, fl = Math.sin(time * 4) * 0.05;
       t.aRz = lerp(t.aRz, -1.15, f); t.aLz = lerp(t.aLz, 1.15, f); t.aRf = lerp(t.aRf, 0.15, f); t.aLf = lerp(t.aLf, 0.15, f); t.eR = lerp(t.eR, 0.2, f); t.eL = lerp(t.eL, 0.2, f);
       t.thL = lerp(t.thL, 0.25 + fl, f); t.thR = lerp(t.thR, -0.1 - fl, f); t.shL = lerp(t.shL, 0.7, f); t.shR = lerp(t.shR, 0.5, f);
+      t.aRf = lerp(t.aRf, 0.9, f); t.aRz = lerp(t.aRz, -0.3, f); t.eR = lerp(t.eR, 0.3, f); t.swordX = f * 1.5;   // kiếm chỉa thẳng xuống vòng ngắm
       t.torsoX = lerp(t.torsoX, -0.12, f); t.headX = lerp(t.headX, -0.25, f); t.cape = lerp(t.cape, 0.5, f); t.hipsY += Math.sin(time * 3) * 0.04 * f;
+    }
+    // ---- Chỉa kiếm ra trước (Tia sáng / Phản quang)
+    if (s.point > 0) {
+      const p = s.point;
+      t.aRf = lerp(t.aRf, 0.55, p); t.aRz = lerp(t.aRz, -0.1, p); t.eR = lerp(t.eR, 0.15, p); t.aLf = lerp(t.aLf, -0.3, p); t.aLz = lerp(t.aLz, 0.9, p); t.eL = lerp(t.eL, 0.3, p);
+      t.torsoY = lerp(t.torsoY, -0.15, p); t.torsoX = lerp(t.torsoX, 0.12, p); t.thL = lerp(t.thL, 0.35, p); t.thR = lerp(t.thR, -0.5, p); t.shL = lerp(t.shL, 0.4, p); t.shR = lerp(t.shR, 0.6, p);
     }
     // ---- Trúng đòn
     if (s.hurt > 0) { t.torsoX -= 0.5 * s.hurt; t.headX -= 0.3 * s.hurt; t.aRf += 0.4 * s.hurt; }
 
     // ---- Áp dụng, làm mượt (khi chém thì bám sát mốc hơn)
-    const rate = s.swing || s.cast != null ? 50 : 18, k = 1 - Math.exp(-s.dt * rate);
+    const rate = s.swing || s.cast != null || s.point > 0 ? 50 : 18, k = 1 - Math.exp(-s.dt * rate);
     for (const key in t) this.cur[key] = this.cur[key] === undefined || s.dt === 0 ? t[key] : this.cur[key] + (t[key] - this.cur[key]) * k;
-    const c = this.cur;
+    const c = this.cur; this.sword.rotation.x = Math.PI / 2 + (c.swordX || 0);
     this.hips.position.set(0, 0.87 + c.hipsY, c.rootZ);
     this.torso.rotation.set(c.torsoX, c.torsoY, c.torsoZ); this.head.rotation.set(c.headX, c.headY, 0);
     this.legL.hip.rotation.x = -c.thL; this.legR.hip.rotation.x = -c.thR; this.legL.knee.rotation.x = c.shL; this.legR.knee.rotation.x = c.shR;

@@ -65,7 +65,7 @@ export function skillIcon(id) {
     x.lineWidth = 6; x.beginPath(); x.moveTo(6, 24); x.lineTo(42, 24); x.stroke();
     x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(6, 24); x.lineTo(42, 24); x.stroke();
   } else if (id === 'lao') {
-    x.lineWidth = 5; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(10 + i * 11, 12); x.lineTo(20 + i * 11, 24); x.lineTo(10 + i * 11, 36); x.stroke(); }
+    x.lineWidth = 5; x.beginPath(); x.moveTo(6, 38); x.lineTo(26, 10); x.lineTo(42, 34); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
   } else {
     x.beginPath(); x.arc(24, 24, 8, 0, 6.283); x.fill(); x.lineWidth = 3;
     for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; x.beginPath(); x.moveTo(24 + Math.cos(a) * 13, 24 + Math.sin(a) * 13); x.lineTo(24 + Math.cos(a) * 20, 24 + Math.sin(a) * 20); x.stroke(); }

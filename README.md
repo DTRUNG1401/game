@@ -22,7 +22,7 @@ python3 -m http.server 8000   # rồi mở http://localhost:8000  (thêm ?touch=
 | Di chuyển | WASD / mũi tên | Cần ảo nửa trái (mọi hướng) |
 | Chém kiếm | J (hoặc 1) | Nút 1 |
 | Tia sáng | K (hoặc 2) | Nút 2 |
-| Lao quang | L (hoặc 3) | Nút 3 |
+| Phản quang (trước là Lao quang) | L (hoặc 3) | Nút 3 |
 | Bừng Sáng | I (hoặc 4) | Nút 4 |
 | Sổ ký ức | M | Nút "Ký ức" |
 
@@ -47,3 +47,9 @@ Cảm ứng: **chạm** nút chiêu = tự nhắm địch gần nhất; **giữ 
 - Sói Bóng (60 máu, vồ 10), Dơi Bóng (40 máu, bắn cầu tối 8), Gấu Giáp Đêm (150 máu, đập đất 25): `js/monster3d.js` (mô hình) và `js/data/enemies.js` (chỉ số).
 - Sói Chúa (boss, 600 máu, đánh 20): bấm **B** hoặc nút "Gọi Sói Chúa".
 - Quái bị hạ sẽ tan thành khói; Trung gục thì hồi sinh tại điểm xuất phát.
+
+## Chiêu kéo dài
+- **Tia sáng (K)**: chỉa kiếm, tia thẳng liên tục 2,5 giây (8 sát thương mỗi 0,25 giây).
+- **Phản quang (L)**: tia dài hơn, 3,5 giây, chạm tường hoặc vật cản thì phản sang hướng khác (tối đa 4 lần).
+- **Bừng Sáng (I)**: bay 4,5 giây, kiếm chỉa xuống, bắn liên tục 3 tia vào vòng ngắm.
+Mọi số nằm trong `js/data/hero.js`.

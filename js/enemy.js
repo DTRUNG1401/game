@@ -10,7 +10,7 @@ export class Dummy {
     const def = ENEMIES[typeId]; this.ctx = ctx; this.def = def;
     this.hx = x; this.hz = z; this.x = x; this.z = z; this.r = def.radius; this.max = def.hp; this.hp = def.hp; this.alive = true;
     this.ox = 0; this.oz = 0; this.ovx = 0; this.ovz = 0; this.flashT = 0; this.respawn = 0; this.showT = 0; this.spawnK = 1;
-    this.collider = { x, z, r: def.radius }; ctx.arena.solids.push(this.collider);
+    this.collider = { x, z, r: def.radius, enemy: true }; ctx.arena.solids.push(this.collider);
     // Hình nộm 3D dựng từ khối cơ bản (viền đen kiểu hoạt hình)
     this.root = new THREE.Group(); this.mats = [];
     const outline = new THREE.MeshBasicMaterial({ color: 0x1a1220, side: THREE.BackSide });
@@ -78,7 +78,7 @@ export class Monster {
     this.x = x; this.z = z; this.home = { x, z }; this.r = def.radius; this.max = def.hp; this.hp = def.hp; this.alive = true; this.boss = !!def.boss;
     this.face = { x: 0, z: 1 }; this.yaw = 0; this.ph = Math.random() * 6; this.state = 'idle'; this.t = 0; this.cd = 1; this.stun = 0; this.flashT = 0; this.hitU = 0;
     this.kx = 0; this.kz = 0; this.dead = 0; this.respawn = 0; this.showT = 0; this.spawnK = 0; this.moveK = 0; this.count = 0; this.hitDone = false;
-    this.collider = { x, z, r: def.fly ? 0 : def.radius }; ctx.arena.solids.push(this.collider);
+    this.collider = { x, z, r: def.fly ? 0 : def.radius, enemy: true }; ctx.arena.solids.push(this.collider);
     this.rig = RIGS[def.rig](); ctx.scene.add(this.rig.root);
     this.bar = document.createElement('div'); this.bar.className = 'hpbar' + (this.boss ? ' boss' : ''); this.bar.innerHTML = '<i></i>' + (this.boss ? `<b>${def.name}</b>` : '');
     document.getElementById('fx-layer').appendChild(this.bar); this.fill = this.bar.querySelector('i');

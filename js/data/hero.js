@@ -9,7 +9,7 @@ export const HERO = {
   bodyLength: 1.0,     // "một thân người" (dùng cho tầm Lao quang)
   aimAssistDeg: 14,    // phím tắt trên máy tính: tự ngắm nhẹ về phía kẻ địch gần hướng nhìn
   autoAimRange: [8, 16, 10], // chạm nút chiêu: tự nhắm địch gần nhất trong tầm này (Chém, Tia sáng, Lao quang)
-  flyDuration: 4,      // giây Bừng Sáng (chương 4 nâng lên 6)
+  flyDuration: 4.5,      // giây Bừng Sáng (chương 4 nâng lên 6)
 };
 
 export const SKILLS = [
@@ -28,18 +28,18 @@ export const SKILLS = [
   },
   {
     id: 'tia', name: 'Tia sáng', key: 'K', cost: 15, cd: 2,
-    desc: 'Bắn tia thẳng xuyên mọi kẻ địch.',
-    damage: 25, length: 14, width: 0.8, windup: 0.12,
+    desc: 'Chỉa kiếm, bắn tia sáng thẳng liên tục khoảng 2,5 giây, xuyên mọi kẻ địch.',
+    damage: 8, tick: 0.25, duration: 2.5, length: 14, width: 0.8, windup: 0.15, bounces: 0,
   },
   {
-    id: 'lao', name: 'Lao quang', key: 'L', cost: 20, cd: 4,
-    desc: 'Hóa ánh sáng lao đi 4 thân người, chém mọi thứ trên đường. Bất tử khi lao.',
-    damage: 30, bodies: 4, duration: 0.2, width: 1.0,
+    id: 'lao', name: 'Phản quang', key: 'L', cost: 20, cd: 3,
+    desc: 'Tia sáng dài hơn, kéo 3,5 giây. Chạm tường hoặc vật cản thì phản sang hướng khác.',
+    damage: 8, tick: 0.25, duration: 3.5, length: 26, width: 0.9, windup: 0.15, bounces: 4,
   },
   {
     id: 'bung', name: 'Bừng Sáng', key: 'I', cost: 0, cd: 30,
-    desc: 'Đốt một ký ức, bay lên trời, bắn 5 tia mỗi giây xuống vòng ngắm. Bất tử khi bay.',
-    damage: 15, beamsPerSec: 5, radius: 0.95, reticleSpeed: 7, liftTime: 0.35,
+    desc: 'Đốt một ký ức, bay lên trời, kiếm chỉa xuống bắn liên tục 3 tia vào vòng ngắm trong 4,5 giây. Bất tử khi bay.',
+    damage: 8, volleysPerSec: 3, beamsPerVolley: 3, spread: 0.8, radius: 0.7, reticleSpeed: 7, liftTime: 0.35,
   },
 ];
 

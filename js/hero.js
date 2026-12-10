@@ -23,7 +23,7 @@ export class Hero {
     this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy; this.cd = [0, 0, 0, 0];
     this.state = 'free'; this.lock = 0; this.iframes = 0; this.invuln = false; this.lift = 0; this.flashT = 0;
     this.combo = { i: 0, window: 0, swing: null, queued: false };
-    this.dash = null; this.fly = null; this.fx = []; this.timers = []; this.dead = false; this.respawnT = 0; this.spawn = { x: spawn.x, z: spawn.z }; this.walkT = 0; this.flyK = 0; this.hurtT = 0; this.cast = null; this.moving = false; this.runK = 0; this.combatK = 0; this.combatT = 0; this.speedK = 0; this.moveDir = { x: 0, z: 0 }; this.lastStep = 0;
+    this.dash = null; this.fly = null; this.fx = []; this.timers = []; this.chan = null; this.pointK = 0; this.dead = false; this.respawnT = 0; this.spawn = { x: spawn.x, z: spawn.z }; this.walkT = 0; this.flyK = 0; this.hurtT = 0; this.cast = null; this.moving = false; this.runK = 0; this.combatK = 0; this.combatT = 0; this.speedK = 0; this.moveDir = { x: 0, z: 0 }; this.lastStep = 0;
     this.buildVisual();
   }
 
@@ -50,11 +50,12 @@ export class Hero {
     const L = this.lift, p = this.pos, f = this.face, now = performance.now() / 1000, sw = this.combo.swing;
     this.runK += ((this.moving ? this.speedK : 0) - this.runK) * Math.min(1, dt * 12);
     this.combatK += ((this.combatT > 0 ? 1 : 0) - this.combatK) * Math.min(1, dt * 8);
+    this.pointK += ((this.state === 'channel' && this.chan && this.chan.t >= 0 ? 1 : 0) - this.pointK) * Math.min(1, dt * 14);
     this.flyK += ((this.state === 'fly' ? 1 : 0) - this.flyK) * Math.min(1, dt * 10);
     const ph = this.walkT * 11, hop = Math.abs(Math.sin(ph)), bob = 0;
     this.rig.update({
       dt, face: f, ph, run: this.runK, combat: this.combatK, time: now, fly: this.flyK, hurt: Math.max(0, this.hurtT / 0.25),
-      swing: sw ? { i: sw.i, u: Math.min(1, sw.t / sw.dur) } : null, cast: this.cast ? Math.min(1, this.cast.t / this.cast.dur) : null,
+      swing: sw ? { i: sw.i, u: Math.min(1, sw.t / sw.dur) } : null, cast: null, point: this.pointK,
     });
     this.rig.setFlash(this.flashT > 0);
     this.up.position.set(p.x, L * 1.8, p.z);
@@ -62,14 +63,14 @@ export class Hero {
     if (this.moving && stepIdx !== this.lastStep) { this.lastStep = stepIdx; this.ctx.particles.emit({ x: p.x - f.x * 0.15, z: p.z - f.z * 0.15 + 0.05, vx: -f.x * 0.6 + rand(-0.3, 0.3), vz: -f.z * 0.6 + rand(-0.3, 0.3), life: 0.35, s0: 0.2, s1: 0, c0: [0.8, 0.72, 0.55, 0.5], c1: [0.8, 0.72, 0.55, 0], drag: 3 }); }
     this.aura.position.set(p.x, 0.04, p.z); this.orb.position.set(p.x, 0, p.z);
     // Chém: chỉ xoay lớp tay quanh vai, 0 -> -60 (giơ) -> 80 (chém) -> 0 độ trong 0,25 giây
-    this.up.visible = !this.dash; this.orb.visible = !!this.dash;
+    this.up.visible = true; this.orb.visible = false;
     const as = this.aimSel; this.aimG.visible = !!as && this.state === 'free';
     if (this.aimG.visible) {
       const S = this.skills[as.i], C = this.skills[0].combo;
       this.aimG.position.set(p.x, 0.05, p.z); this.aimG.rotation.y = V.angleOf(as.dir.x, as.dir.z);
       this.aimArc.visible = as.i === 0; this.aimLine.visible = as.i !== 0;
       if (as.i === 0) this.aimArc.scale.set(C.range[0] + 0.3, 1, C.range[0] + 0.3);
-      else { const len = as.i === 1 ? S.length : S.bodies * this.stats.bodyLength; this.aimLine.scale.set(len, S.width, 1); }
+      else this.aimLine.scale.set(S.length, S.width, 1);
     }
   }
 
@@ -108,7 +109,7 @@ export class Hero {
   }
   // Gục: nằm yên một lúc rồi đứng dậy ở điểm xuất phát (chưa có màn hình thua; sẽ làm khi có cột đèn lưu game)
   down() {
-    this.dead = true; this.respawnT = 2.6; this.combo.swing = null; this.combo.queued = false; this.dash = null; this.fly = null; this.cast = null; this.state = 'free'; this.reticle.visible = false; this.lift = 0; this.invuln = false;
+    this.dead = true; this.respawnT = 2.6; this.combo.swing = null; this.combo.queued = false; this.dash = null; this.fly = null; this.cast = null; this.endChannel(); this.state = 'free'; this.reticle.visible = false; this.lift = 0; this.invuln = false;
     this.ctx.hooks.toast(T.heroDown, 2400);
   }
   heal(v) { this.hp = Math.min(this.stats.maxHp, this.hp + v); }
@@ -179,61 +180,59 @@ export class Hero {
     else if (i === 2) this.ctx.hooks.shake(0.04);
   }
 
-  // ------------------------------------------------------------------ 2) Tia sáng (xuyên)
-  beamSkill() {
-    const S = this.skills[1]; if (!this.spend(S.cost)) return false;
-    const a = this.pickDir(S.length, this.stats.aimAssistDeg, this.stats.autoAimRange[1]); this.setFace(a);
-    this.cd[1] = S.cd; this.lock = S.windup + 0.12; this.state = 'free'; this.cast = { t: 0, dur: 0.34 };
-    const o = { x: this.pos.x, z: this.pos.z };
-    // tụ sáng trước khi bắn
-    const charge = V.glow(1.8, 0xffe08a, { opacity: 0 }); this.ctx.scene.add(charge); let t = 0;
-    this.addFx((dt) => { t += dt; const k = t / S.windup; if (k >= 1) { V.kill(this.ctx.scene, charge); return false; } charge.position.set(this.pos.x + a.x * 0.8, 0.8, this.pos.z + a.z * 0.8); charge.material.opacity = k; return true; });
-    this.later(S.windup, () => this.fireBeam(o, a, S));
+  // ------------------------------------------------------------------ 2) Tia sáng / 3) Phản quang: tia kéo dài, chỉa kiếm ra trước
+  beamSkill() { return this.channelSkill(1); }
+  dashSkill() { return this.channelSkill(2); }
+  channelSkill(i) {
+    const S = this.skills[i]; if (!this.spend(S.cost)) return false;
+    const a = this.pickDir(S.length, this.stats.aimAssistDeg, this.stats.autoAimRange[i]); this.setFace(a);
+    this.cd[i] = S.cd + S.duration; this.state = 'channel';
+    const groups = [];
+    for (let k = 0; k <= S.bounces; k++) {
+      const g = new THREE.Group(), wide = V.beam(1, 1.6, 0xffc040, { opacity: 0.7 }), core = V.beam(1, 0.45, 0xffffff, {});
+      g.add(wide, core); g.visible = false; this.ctx.scene.add(g); groups.push(g);
+    }
+    this.chan = { i, S, a, t: 0, tick: 0, groups };
+    this.ctx.hooks.shake(0.06);
     return true;
   }
-  fireBeam(o, a, S) {
-    const sx = o.x + a.x * 0.5, sz = o.z + a.z * 0.5, len = this.ctx.arena.rayLength(sx, sz, a.x, a.z, S.length), ex = sx + a.x * len, ez = sz + a.z * len;
-    for (const e of this.alive()) if (distSeg(e.x, e.z, sx, sz, ex, ez) <= S.width / 2 + e.r) {
-      e.hit(S.damage, { dx: a.x, dz: a.z, knock: 1.2 }); this.ctx.particles.burst(e.x, e.z, 14, 5, { size: 0.22 });
+  // Đường đi của tia: thẳng, gặp tường / vật cản tĩnh thì phản xạ
+  beamPath(a, maxLen, bounces) {
+    const segs = []; let x = this.pos.x + a.x * 1.0, z = this.pos.z + a.z * 1.0, dx = a.x, dz = a.z, left = maxLen;
+    for (let k = 0; k <= bounces && left > 0.05; k++) {
+      const h = this.ctx.arena.rayCast(x, z, dx, dz, left), hit = h.nx !== undefined;
+      segs.push({ x0: x, z0: z, x1: x + dx * h.t, z1: z + dz * h.t, dx, dz, len: h.t, hit });
+      left -= h.t; if (!hit) break;
+      const dot = dx * h.nx + dz * h.nz; x += dx * h.t + h.nx * 0.05; z += dz * h.t + h.nz * 0.05; dx -= 2 * dot * h.nx; dz -= 2 * dot * h.nz;
     }
-    const g = new THREE.Group(); g.position.set(sx, 0.8, sz); g.rotation.y = V.angleOf(a.x, a.z);
-    const wide = V.beam(1, S.width * 1.6, 0xffc040, { opacity: 0.7 }), core = V.beam(1, S.width * 0.45, 0xffffff, {});
-    g.add(wide, core); g.scale.x = Math.max(len, 0.01); this.ctx.scene.add(g);
-    for (let i = 0; i < 26; i++) { const d = Math.random() * len; this.ctx.particles.emit({ x: sx + a.x * d, z: sz + a.z * d, vx: rand(-1, 1) - a.x * 2, vz: rand(-1, 1) - a.z * 2, life: rand(0.3, 0.6), s0: 0.2, s1: 0, drag: 2 }); }
-    this.ctx.particles.burst(sx, sz, 12, 4, { size: 0.25 });
-    let t = 0; this.addFx((dt) => { t += dt; const k = t / 0.28; if (k >= 1) { V.kill(this.ctx.scene, g); return false; } wide.scale.y = core.scale.y = 1 - k * 0.8; g.children.forEach((c) => { c.material.opacity = 1 - k; }); return true; });
-    this.ctx.hooks.shake(0.08);
+    return segs;
   }
-
-  // ------------------------------------------------------------------ 3) Lao quang (bất tử khi lao)
-  dashSkill() {
-    const S = this.skills[2]; if (!this.spend(S.cost)) return false;
-    const m = this.pickDir(0, 0, this.stats.autoAimRange[2], this.inputDir(this.ctx.ui) || this.face), l = Math.hypot(m.x, m.z) || 1, a = { x: m.x / l, z: m.z / l }; this.setFace(a);
-    this.cd[2] = S.cd; this.invuln = true; this.state = 'dash';
-    this.dash = { dx: a.x, dz: a.z, t: 0, dur: S.duration, dist: S.bodies * this.stats.bodyLength, moved: 0, sx: this.pos.x, sz: this.pos.z, hit: new Set(), ghost: 0 };
-    this.ctx.particles.burst(this.pos.x, this.pos.z, 16, 4, { size: 0.25 });
-    return true;
+  endChannel() {
+    const c = this.chan; if (!c) return;
+    for (const g of c.groups) V.kill(this.ctx.scene, g);
+    this.chan = null; if (this.state === 'channel') { this.state = 'free'; this.lock = 0.1; }
   }
-  updateDash(dt) {
-    const d = this.dash, S = this.skills[2];
-    d.t += dt;
-    const want = Math.min(d.dist - d.moved, (d.dist / d.dur) * dt), n = Math.max(1, Math.ceil(want / 0.15)), px = this.pos.x, pz = this.pos.z;
-    for (let i = 0; i < n; i++) this.tryMove((d.dx * want) / n, (d.dz * want) / n);
-    d.moved += Math.hypot(this.pos.x - px, this.pos.z - pz);
-    for (const e of this.alive()) if (!d.hit.has(e) && distSeg(e.x, e.z, d.sx, d.sz, this.pos.x, this.pos.z) <= S.width / 2 + e.r) {
-      d.hit.add(e); e.hit(S.damage, { dx: d.dx, dz: d.dz, knock: 1.6, crit: true });
-      this.ctx.particles.burst(e.x, e.z, 18, 6, { size: 0.24 }); this.ctx.hooks.hitstop(0.05); this.ctx.hooks.shake(0.12);
+  updateChannel(dt) {
+    const c = this.chan, S = c.S; c.t += dt; this.combatT = 1.5;
+    const segs = this.beamPath(c.a, S.length, S.bounces), on = c.t >= S.windup;
+    const grow = Math.min(1, (c.t - S.windup) / 0.1), fade = Math.max(0, Math.min(1, (S.duration - c.t) / 0.25)), w = (0.92 + 0.12 * Math.sin(c.t * 45)) * grow * fade;
+    c.groups.forEach((g, k) => {
+      const sg = segs[k]; if (!sg || !on) { g.visible = false; return; }
+      g.visible = true; g.position.set(sg.x0, 0.85, sg.z0); g.rotation.y = V.angleOf(sg.dx, sg.dz); g.scale.set(Math.max(sg.len, 0.01), 1, Math.max(w, 0.01) * S.width);
+    });
+    if (on) {
+      const P = this.ctx.particles;
+      for (const sg of segs) { const d = Math.random() * sg.len; P.emit({ x: sg.x0 + sg.dx * d, z: sg.z0 + sg.dz * d, vx: rand(-1, 1), vz: rand(-1, 1), life: 0.35, s0: 0.18, s1: 0, drag: 2 }); if (sg.hit) P.emit({ x: sg.x1, z: sg.z1, vx: rand(-3, 3), vz: rand(-3, 3), life: 0.4, s0: 0.28, s1: 0, drag: 3 }); }
+      c.tick -= dt;
+      if (c.tick <= 0) {
+        c.tick = S.tick;
+        for (const e of this.alive()) for (const sg of segs) if (distSeg(e.x, e.z, sg.x0, sg.z0, sg.x1, sg.z1) <= S.width / 2 + e.r) {
+          e.hit(S.damage, { dx: sg.dx, dz: sg.dz, knock: 0.25 }); P.burst(e.x, e.z, 5, 4, { size: 0.2 }); break;
+        }
+        this.ctx.hooks.shake(0.03);
+      }
     }
-    d.ghost -= dt; if (d.ghost <= 0) { d.ghost = 0.025; this.spawnTrail(); }
-    this.ctx.particles.emit({ x: this.pos.x + rand(-0.2, 0.2), z: this.pos.z + rand(-0.2, 0.2), vx: -d.dx * 1.5, vz: -d.dz * 1.5, life: 0.4, s0: 0.3, s1: 0 });
-    if (d.t >= d.dur || d.moved >= d.dist - 0.01) {
-      this.state = 'free'; this.invuln = false; this.dash = null; this.lock = 0.06;
-      this.ctx.particles.burst(this.pos.x, this.pos.z, 18, 4.5, { size: 0.26 });
-    }
-  }
-  spawnTrail() {
-    const g = V.glow(1.5, 0xffd35a, { opacity: 0.8 }); g.position.set(this.pos.x, 0.7, this.pos.z); this.ctx.scene.add(g); let t = 0;
-    this.addFx((dt) => { t += dt; const k = t / 0.3; if (k >= 1) { V.kill(this.ctx.scene, g); return false; } g.material.opacity = 0.8 * (1 - k); g.scale.setScalar(1 - 0.5 * k); return true; });
+    if (c.t >= S.duration || this.dead) this.endChannel();
   }
 
   // ------------------------------------------------------------------ 4) Bừng Sáng (hỏi ký ức trước, rồi bay lên)
@@ -255,9 +254,21 @@ export class Hero {
     this.lift = Math.min(f.t / S.liftTime, 1, (f.dur - f.t) / S.liftTime + 0.0001); this.lift = Math.max(0, Math.min(1, this.lift));
     this.reticle.position.set(f.rx, 0.05, f.rz); this.reticle.rotation.y += dt * 1.8; this.reticle.scale.setScalar(1 + Math.sin(f.t * 12) * 0.05);
     const to = { x: f.rx - this.pos.x, z: f.rz - this.pos.z }; if (Math.hypot(to.x, to.z) > 0.2) this.setFace(to);
-    f.acc += dt; const step = 1 / S.beamsPerSec;
-    while (f.acc >= step && f.t < f.dur - S.liftTime * 0.5) { f.acc -= step; this.skyBeam(f.rx, f.rz, S); }
-    if (f.t >= f.dur) { this.fly = null; this.state = 'free'; this.invuln = false; this.reticle.visible = false; this.lift = 0; this.lock = 0.2; this.ctx.hooks.toast(T.landed, 1200); }
+    f.acc += dt; const step = 1 / S.volleysPerSec;
+    while (f.acc >= step && f.t < f.dur - S.liftTime * 0.5) {
+      f.acc -= step; f.ph = (f.ph || 0) + 0.9;
+      for (let k = 0; k < S.beamsPerVolley; k++) { const an = f.ph + (k * Math.PI * 2) / S.beamsPerVolley; this.skyBeam(f.rx + Math.cos(an) * S.spread, f.rz + Math.sin(an) * S.spread, S); }
+    }
+    this.updateSwordRay(f);
+    if (f.t >= f.dur) { this.fly = null; this.state = 'free'; this.invuln = false; this.reticle.visible = false; if (this.swordRay) this.swordRay.visible = false; this.lift = 0; this.lock = 0.2; this.ctx.hooks.toast(T.landed, 1200); }
+  }
+  // Tia mảnh nối mũi kiếm với vòng ngắm trong lúc bay
+  updateSwordRay(f) {
+    if (!this.swordRay) { this.swordRay = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); this.ctx.scene.add(this.swordRay); }
+    const r = this.swordRay, h = { x: this.pos.x + this.face.x * 0.5, y: this.lift * 1.8 + 1.0, z: this.pos.z + this.face.z * 0.5 }, t = { x: f.rx, y: 0.1, z: f.rz };
+    const dx = t.x - h.x, dy = t.y - h.y, dz = t.z - h.z, len = Math.hypot(dx, dy, dz) || 1;
+    r.visible = this.lift > 0.3; r.position.set((h.x + t.x) / 2, (h.y + t.y) / 2, (h.z + t.z) / 2); r.scale.set(1 + 0.4 * Math.sin(f.t * 40), len, 1 + 0.4 * Math.sin(f.t * 40));
+    r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
   }
   skyBeam(x, z, S) {
     for (const e of this.alive()) if (Math.hypot(e.x - x, e.z - z) <= S.radius + e.r) e.hit(S.damage, { dx: e.x - x, dz: e.z - z, knock: 0.3 });
@@ -306,7 +317,7 @@ export class Hero {
     } else if (c.window > 0) { c.window -= dt; if (c.window <= 0) { c.i = 0; this.ui_combo(0); } }
 
     this.moving = false;
-    if (this.state === 'dash') this.updateDash(dt);
+    if (this.state === 'channel') this.updateChannel(dt);
     else if (this.state === 'fly') this.updateFly(dt);
     else if (!c.swing && this.lock <= 0 && this.state === 'free') {
       const m = ui.move();

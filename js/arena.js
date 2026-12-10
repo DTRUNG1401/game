@@ -61,6 +61,20 @@ export class Arena {
     return false;
   }
   clamp(p, m = 0) { p.x = Math.max(-this.hw + m, Math.min(this.hw - m, p.x)); p.z = Math.max(-this.hd + m, Math.min(this.hd - m, p.z)); return p; }
+  // Tia bắn thẳng: trả về {t, nx, nz}; nx/nz (pháp tuyến) chỉ có khi chạm tường hoặc vật cản tĩnh (quái bị xuyên qua)
+  rayCast(ox, oz, dx, dz, max) {
+    let t = max, nx, nz;
+    if (dx > 1e-6) { const k = (this.hw - ox) / dx; if (k < t) { t = k; nx = -1; nz = 0; } } else if (dx < -1e-6) { const k = (-this.hw - ox) / dx; if (k < t) { t = k; nx = 1; nz = 0; } }
+    if (dz > 1e-6) { const k = (this.hd - oz) / dz; if (k < t) { t = k; nx = 0; nz = -1; } } else if (dz < -1e-6) { const k = (-this.hd - oz) / dz; if (k < t) { t = k; nx = 0; nz = 1; } }
+    for (const s of this.solids) {
+      if (s.enemy || s.r <= 0) continue;
+      const fx = ox - s.x, fz = oz - s.z, b = fx * dx + fz * dz, c = fx * fx + fz * fz - s.r * s.r;
+      if (c < 0) continue; const d = b * b - c; if (d < 0) continue;
+      const k = -b - Math.sqrt(d);
+      if (k >= 0 && k < t) { t = k; const px = ox + dx * k - s.x, pz = oz + dz * k - s.z, l = Math.hypot(px, pz) || 1; nx = px / l; nz = pz / l; }
+    }
+    return { t: Math.max(0, t), nx, nz };
+  }
   // Độ dài tối đa của tia từ (ox,oz) theo hướng (dx,dz) trước khi ra khỏi sân
   rayLength(ox, oz, dx, dz, max) {
     let t = max;
