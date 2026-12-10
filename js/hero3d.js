@@ -15,17 +15,17 @@ function kf(u, pts) {
 export class HeroRig {
   constructor() {
     this.mats = []; this.cur = {};
-    const lit = (color) => { const m = new THREE.MeshLambertMaterial({ color, transparent: true, emissive: 0x000000 }); this.mats.push(m); return m; };
-    const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1a1220, side: THREE.BackSide, transparent: true });
+    const lit = (color) => { const m = new THREE.MeshLambertMaterial({ color, emissive: 0x000000 }); this.mats.push(m); return m; };
+    const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1a1220, side: THREE.BackSide });
     // một bộ phận có viền đen (kiểu hoạt hình): viền là bản sao phóng to, vẽ mặt trong
     const part = (geo, color, o = {}) => {
-      const m = new THREE.Mesh(geo, o.basic ? new THREE.MeshBasicMaterial({ color, transparent: true }) : lit(color));
+      const m = new THREE.Mesh(geo, o.basic ? new THREE.MeshBasicMaterial({ color }) : lit(color));
       if (!o.noOutline) { const ol = new THREE.Mesh(geo, outlineMat); ol.scale.setScalar(o.ol || 1.12); m.add(ol); }
       return m;
     };
     const at = (obj, x, y, z) => { obj.position.set(x, y, z); return obj; };
     const grp = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parent) parent.add(g); return g; };
-    const SKIN = 0xf0c8a0, TUNIC = 0xefe6cc, TRIM = 0xe8b84a, DARK = 0x2a2438, BOOT = 0x6a4020, HAIR = 0x241c30, RED = 0xd8473b;
+    const SKIN = 0xf0c8a0, TUNIC = 0xf7f3e8, TRIM = 0xe8b84a, DARK = 0x2a2438, BOOT = 0x6a4020, HAIR = 0x241c30, RED = 0xd8473b;
 
     this.root = new THREE.Group(); this.yaw = grp(0, 0, 0, this.root); this.model = grp(0, 0, 0, this.yaw); this.model.scale.setScalar(1.25);
     this.hips = grp(0, 0.87, 0, this.model);
@@ -45,6 +45,7 @@ export class HeroRig {
     this.torso = grp(0, 0.06, 0, this.hips); this.torso.rotation.order = 'YXZ';
     const chest = part(new THREE.CapsuleGeometry(0.2, 0.2, 4, 12), TUNIC); chest.scale.set(1.15, 1, 0.85); this.torso.add(at(chest, 0, 0.27, 0));
     this.torso.add(at(part(new THREE.CylinderGeometry(0.22, 0.22, 0.07, 14), TRIM), 0, 0.02, 0));
+    const hem = part(new THREE.CylinderGeometry(0.255, 0.27, 0.06, 16), TRIM); this.torso.add(at(hem, 0, 0.1, 0));   // viền vàng gấu áo
     const scarf = part(new THREE.TorusGeometry(0.19, 0.055, 8, 16), RED); scarf.rotation.x = Math.PI / 2; this.torso.add(at(scarf, 0, 0.56, 0));
     // đèn lồng bên hông (sáng)
     const lampBox = part(new THREE.BoxGeometry(0.1, 0.13, 0.1), 0xffd35a, { basic: true, ol: 1.25 }); this.torso.add(at(lampBox, 0.27, 0.02, 0.06));
@@ -82,7 +83,7 @@ export class HeroRig {
     const tip = part(new THREE.ConeGeometry(0.055, 0.2, 4), 0xfff2b0, { basic: true, ol: 1.2 }); tip.rotation.x = Math.PI / 2; rot.add(at(tip, 0, 0, 1.3));
     this.bladeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffc040, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, opacity: 0.7 }));
     this.bladeGlow.scale.setScalar(1.6); this.bladeGlow.renderOrder = 400; rot.add(at(this.bladeGlow, 0, 0, 0.75));
-    this.root.traverse((c) => { c.frustumCulled = false; });
+    this.root.traverse((c) => { c.frustumCulled = false; if (c.isMesh) c.castShadow = true; });
     this.faceYaw = 0;
   }
 

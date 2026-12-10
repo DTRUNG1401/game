@@ -46,6 +46,6 @@ export const SKILLS = [
 // Sân tập: năng lượng tự hồi (ngoài sân tập chỉ cột đèn lồng mới hồi).
 export const TRAINING = { enabled: true, energyRegen: 12 };
 
-// Camera kiểu MOBA, cố định, bám theo Trung. Góc nghiêng so với mặt ngang (90 = nhìn thẳng từ trên xuống, càng nhỏ càng nhìn ngang) và chiều cao khung nhìn.
-export const CAMERA = { pitchDeg: 50, height: 8.5 };
-
+// Camera phối cảnh kiểu Liên Quân: chếch từ trên xuống, góc cố định, không xoay, bám theo Trung.
+// pitchDeg: góc nghiêng so với mặt ngang · fov: góc mở (độ) · distance: khoảng cách tới điểm nhìn
+export const CAMERA = { pitchDeg: 50, fov: 16, distance: 33 };

@@ -30,21 +30,20 @@ export class Hero {
   // ------------------------------------------------------------------ Hình dạng (đổi bằng ảnh sau này)
   buildVisual() {
     const sc = this.ctx.scene;
-    this.shadow = V.disc(0.42, 0x000000, { opacity: 0.35, order: V.ORDER.shadow });
-    this.aura = V.glow(6, 0xffc860, { opacity: 0.28, order: V.ORDER.glow });
+    this.aura = V.glow(6, 0xffc860, { opacity: 0.22, order: V.ORDER.glow });
     this.rig = new HeroRig(); this.up = this.rig.root;   // mô hình 3D có xương, gốc ở chân
     // Dạng ánh sáng khi Lao quang
     this.orb = V.upright(); const og = V.glow(2.4, 0xfff0b0, { upright: true, order: V.ORDER.fx }), oc = V.disc(0.3, 0xffffff, { upright: true, additive: true, order: V.ORDER.fx + 1 });
     this.orb.add(og, oc); og.position.y = oc.position.y = 0.8; this.orb.visible = false;
     // Vòng ngắm Bừng Sáng (nằm trên mặt đất)
     this.reticle = new THREE.Group();
-    this.reticle.add(V.ring(0.85, 0.95, 0xffd35a, { additive: true, order: V.ORDER.over }), V.ring(0.4, 0.46, 0xfff0b0, { additive: true, order: V.ORDER.over }), V.disc(0.08, 0xffffff, { additive: true, order: V.ORDER.over }));
+    this.reticle.position.y = 0.05; this.reticle.add(V.ring(0.85, 0.95, 0xffd35a, { additive: true, order: V.ORDER.over }), V.ring(0.4, 0.46, 0xfff0b0, { additive: true, order: V.ORDER.over }), V.disc(0.08, 0xffffff, { additive: true, order: V.ORDER.over }));
     for (let i = 0; i < 4; i++) { const t = V.rect(0.3, 0.07, 0xffd35a, { additive: true, order: V.ORDER.over }); t.position.set(Math.cos(i * 1.5708) * 1.15, 0, Math.sin(i * 1.5708) * 1.15); t.rotation.y = -i * 1.5708; this.reticle.add(t); }
     this.reticle.visible = false;
     // Xem trước hướng khi giữ-kéo nút chiêu
     this.aimG = new THREE.Group(); this.aimLine = V.beam(1, 1, 0xffe08a, { opacity: 0.55, order: V.ORDER.shadow + 1 });
     this.aimArc = V.arc(0.6, 1, 130, 0xffe08a, { additive: true, opacity: 0.5, order: V.ORDER.shadow + 1 }); this.aimG.add(this.aimLine, this.aimArc); this.aimG.visible = false;
-    sc.add(this.shadow, this.aura, this.up, this.orb, this.reticle, this.aimG);
+    sc.add(this.aura, this.up, this.orb, this.reticle, this.aimG);
     this.syncVisual(0);
   }
   syncVisual(dt) {
@@ -58,12 +57,10 @@ export class Hero {
       swing: sw ? { i: sw.i, u: Math.min(1, sw.t / sw.dur) } : null, cast: this.cast ? Math.min(1, this.cast.t / this.cast.dur) : null,
     });
     this.rig.setFlash(this.flashT > 0);
-    this.up.position.set(p.x, L * 1.8, p.z); this.up.scale.setScalar(1 + 0.2 * L);
-    V.setOrder(this.up, V.depthOrder(p.z));      // xếp trước/sau theo vị trí chân
+    this.up.position.set(p.x, L * 1.8, p.z);
     const stepIdx = Math.floor(ph / Math.PI);    // bụi dưới chân mỗi khi chạm đất
     if (this.moving && stepIdx !== this.lastStep) { this.lastStep = stepIdx; this.ctx.particles.emit({ x: p.x - f.x * 0.15, z: p.z - f.z * 0.15 + 0.05, vx: -f.x * 0.6 + rand(-0.3, 0.3), vz: -f.z * 0.6 + rand(-0.3, 0.3), life: 0.35, s0: 0.2, s1: 0, c0: [0.8, 0.72, 0.55, 0.5], c1: [0.8, 0.72, 0.55, 0], drag: 3 }); }
-    this.shadow.position.set(p.x, 0, p.z); this.shadow.scale.setScalar((1 - 0.25 * L) * (1 - bob * 0.8)); this.shadow.material.opacity = 0.35 - 0.15 * L;
-    this.aura.position.set(p.x, 0, p.z); this.orb.position.set(p.x, 0, p.z);
+    this.aura.position.set(p.x, 0.04, p.z); this.orb.position.set(p.x, 0, p.z);
     // Chém: chỉ xoay lớp tay quanh vai, 0 -> -60 (giơ) -> 80 (chém) -> 0 độ trong 0,25 giây
     this.up.visible = !this.dash; this.orb.visible = !!this.dash;
     const as = this.aimSel; this.aimG.visible = !!as && this.state === 'free';
@@ -250,7 +247,7 @@ export class Hero {
     const f = this.fly, S = this.skills[3], m = this.ctx.ui.move();
     f.t += dt; f.rx += m.x * S.reticleSpeed * dt; f.rz += m.z * S.reticleSpeed * dt; this.ctx.arena.clamp(f, 0.3);
     this.lift = Math.min(f.t / S.liftTime, 1, (f.dur - f.t) / S.liftTime + 0.0001); this.lift = Math.max(0, Math.min(1, this.lift));
-    this.reticle.position.set(f.rx, 0, f.rz); this.reticle.rotation.y += dt * 1.8; this.reticle.scale.setScalar(1 + Math.sin(f.t * 12) * 0.05);
+    this.reticle.position.set(f.rx, 0.05, f.rz); this.reticle.rotation.y += dt * 1.8; this.reticle.scale.setScalar(1 + Math.sin(f.t * 12) * 0.05);
     const to = { x: f.rx - this.pos.x, z: f.rz - this.pos.z }; if (Math.hypot(to.x, to.z) > 0.2) this.setFace(to);
     f.acc += dt; const step = 1 / S.beamsPerSec;
     while (f.acc >= step && f.t < f.dur - S.liftTime * 0.5) { f.acc -= step; this.skyBeam(f.rx, f.rz, S); }

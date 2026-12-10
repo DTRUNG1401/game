@@ -16,7 +16,7 @@ function makeMat(color, o) {
   const additive = !!o.additive;
   return new THREE.MeshBasicMaterial({
     color, map: o.map || null, transparent: additive || (o.opacity ?? 1) < 1 || !!o.map, opacity: o.opacity ?? 1,
-    depthTest: false, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    depthTest: o.depth !== false, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
 }
 function mk(g, color, o = {}) {

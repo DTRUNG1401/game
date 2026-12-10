@@ -1,6 +1,6 @@
 # Người Giữ Ngọn Đèn
 
-Nhập vai hành động 2D, góc nhìn nghiêng từ trên xuống kiểu MOBA, camera cố định nghiêng 50° bám theo Trung (chỉnh `CAMERA` trong `js/data/hero.js`). Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera trực giao), HTML/CSS/JS thuần, không cần build.
+Nhập vai hành động 3D, camera phối cảnh kiểu Liên Quân: chếch xuống 50°, cố định, bám theo Trung (chỉnh `CAMERA` trong `js/data/hero.js`). Di chuyển và va chạm tính trên mặt đất (x, z). Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`), HTML/CSS/JS thuần, không cần build.
 Cần trình duyệt có WebGL. Mọi chữ trong game là tiếng Việt.
 
 ## Chạy thử
@@ -41,4 +41,4 @@ Cảm ứng: **chạm** nút chiêu = tự nhắm địch gần nhất; **giữ 
 ## Mã nguồn (`js/`)
 
 `main.js` vòng lặp/camera · `hero.js` Trung và 4 kỹ năng · `hero3d.js` mô hình 3D có xương và hoạt ảnh của Trung · `enemy.js` kẻ địch · `arena.js` nền và va chạm · `memory.js` trạng thái ký ức ·
-`ui.js` giao diện · `visuals.js` + `sprites.js` hình khối và hình vẽ tạm (chỗ duy nhất cần sửa khi thay bằng ảnh) · `particles.js` hạt sáng vàng.
+`ui.js` giao diện · `visuals.js` hình khối/hiệu ứng (chỗ duy nhất cần sửa khi thay bằng ảnh) · `particles.js` hạt sáng vàng.

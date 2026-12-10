@@ -3,12 +3,12 @@ import * as THREE from '../lib/three.module.min.js';
 
 const VERT = `
 attribute float size; attribute vec4 color; varying vec4 vC; uniform float scale;
-void main(){ vC = color; gl_PointSize = max(1.0, size * scale); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, size * scale / -mv.z); gl_Position = projectionMatrix * mv; }`;
 const FRAG = `
 precision mediump float; varying vec4 vC;
 void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.1, d) * vC.a; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb, a); }`;
 
-export const pointScale = { value: 60 }; // số pixel trên 1 đơn vị thế giới, cập nhật khi đổi cỡ màn hình
+export const pointScale = { value: 60 }; // pixel mỗi đơn vị ở khoảng cách 1, cập nhật khi đổi cỡ màn hình
 
 export class Particles {
   constructor(scene, max) {

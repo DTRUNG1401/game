@@ -12,9 +12,8 @@ import * as V from './visuals.js';
 import { T } from './data/text.js';
 
 const $ = (id) => document.getElementById(id);
-const VIEW_HEIGHT = CAMERA.height; // số đơn vị nhìn thấy theo chiều dọc màn hình
 V.setPitch(CAMERA.pitchDeg);
-const PITCH = V.VIEW.pitch, SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
+const PITCH = V.VIEW.pitch, DIST = CAMERA.distance, SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
 
 THREE.ColorManagement.enabled = false; // màu giữ nguyên như đã chọn
 let renderer;
@@ -25,9 +24,13 @@ renderer.setClearColor(0x0e1118);
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.position.set(-4, 10, 7);
-scene.add(new THREE.AmbientLight(0xffffff, 2.3), sun); // ánh sáng cho mô hình 3D
+const camera = new THREE.PerspectiveCamera(CAMERA.fov, 2, 1, 120);
+// Ánh sáng: ánh trăng/mặt trời mờ đổ bóng + ánh sáng môi trường (đèn ở đuốc nằm trong arena.js)
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.4); sun.position.set(-7, 13, 8); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 13, bottom: -13, near: 1, far: 40 });
+scene.add(new THREE.AmbientLight(0xaab4d8, 1.5), sun);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const arena = new Arena(scene, ARENAS.training);
 const memory = new Memory();
 const particles = new Particles(scene, 1800);
@@ -80,16 +83,16 @@ UI.onJournal = () => {
 
 // ---- Camera bám nhân vật, giới hạn trong sân
 const cam = { x: hero.pos.x, z: hero.pos.z };
-let halfW = 10, halfH = VIEW_HEIGHT / 2;
+let halfW = 10, halfH = DIST * Math.tan(THREE.MathUtils.degToRad(CAMERA.fov / 2)); // nửa khung nhìn tại điểm nhìn
 function placeCamera(dt, snap) {
   let tx = hero.pos.x, tz = hero.pos.z;
   if (hero.fly) { tx = (hero.pos.x + hero.fly.rx) / 2; tz = (hero.pos.z + hero.fly.rz) / 2; }
-  const mx = Math.max(0, arena.hw + 1 - halfW), mz = Math.max(0, arena.hd + 1 - halfH);
+  const mx = Math.max(0, arena.hw + 1 - halfW), mz = Math.max(0, arena.hd + 1 - halfH / SIN);
   tx = Math.max(-mx, Math.min(mx, tx)); tz = Math.max(-mz, Math.min(mz, tz));
   const k = snap ? 1 : 1 - Math.pow(0.001, dt);
   cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k;
   const sx = (Math.random() - 0.5) * state.shake, sz = (Math.random() - 0.5) * state.shake;
-  camera.position.set(cam.x + sx, 30 * SIN, cam.z + sz + 30 * COS); camera.lookAt(cam.x + sx, 0, cam.z + sz); camera.updateMatrixWorld();
+  camera.position.set(cam.x + sx, DIST * SIN, cam.z + sz + DIST * COS); camera.lookAt(cam.x + sx, 0.9, cam.z + sz); camera.updateMatrixWorld();
 }
 
 let prCap = 2;
@@ -97,9 +100,8 @@ function resize() {
   const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, prCap);
   renderer.setPixelRatio(1); renderer.setSize(Math.floor(w * pr), Math.floor(h * pr), false);
   renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
-  halfH = VIEW_HEIGHT / 2; halfW = halfH * (w / h);
-  camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.far = 80; camera.updateProjectionMatrix();
-  pointScale.value = (h * pr) / VIEW_HEIGHT;
+  halfW = halfH * (w / h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  pointScale.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(CAMERA.fov / 2)));
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150));
 resize(); placeCamera(0, true);
