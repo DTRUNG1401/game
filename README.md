@@ -37,6 +37,3 @@ Khoảng rừng với ao nước, cầu đá cong, lửa trại, đèn lồng, c
 - `js/post.js` — hậu kỳ: tilt-shift, bloom, chỉnh màu
 - `js/ui.js` — joystick, nút kĩ năng, bàn phím
 - `js/main.js` — vòng lặp, camera, renderer
-
-## Nhân vật thứ hai: Trung, người giữ ngọn đèn
-Bấm **Q** hoặc **Tab** (hoặc chạm ảnh đại diện góc trái trên) để đổi giữa Aric và Trung. Trung có 4 chiêu riêng: Chém kiếm (combo 3 nhát), Tia sáng (tia 2,5 giây, nảy khi chạm vật cản), Lao quang (dịch chuyển tới cuối vệt sáng), Bừng Sáng (bay lên, bắn 3 tia xuống vòng ngắm). Hình vẽ và chiêu của Trung nằm trong `js/art.js` và `js/hero.js`.

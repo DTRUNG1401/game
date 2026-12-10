@@ -1,6 +1,6 @@
 /* Giao diện DOM: joystick nổi, 4 nút kỹ năng (có đếm hồi chiêu), bàn phím, số sát thương. */
 import { SKILLS } from './hero.js';
-import { makeSkillIcons, makeTrungIcons } from './art.js';
+import { makeSkillIcons } from './art.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || /[?&]touch=1/.test(location.search);
@@ -72,22 +72,10 @@ UI.setCd = (i, remain, total) => {
 UI.flashSkill = (i) => { const b = buttons[i]; b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny'); };
 
 // ---- Bàn phím
-// ---- Đổi nhân vật (Aric <-> Trung): phím Q / Tab hoặc chạm ảnh đại diện
-const iconSets = { aric: icons, trung: makeTrungIcons() };
-const WHO = { aric: ['A', 'Aric', 'Kiếm sĩ Lửa', '#cf3a2e'], trung: ['T', 'Trung', 'Người giữ ngọn đèn', '#e0a82e'] };
-UI.onSwitch = null;
-UI.setCharacter = (kind, skills) => {
-  buttons.forEach((b, i) => { b.querySelector('img').src = iconSets[kind][i]; b.setAttribute('aria-label', skills[i].name); });
-  lastCd.fill(-1);
-  const w = WHO[kind]; $('portrait').textContent = w[0]; $('portrait').style.background = w[3]; $('who-name').textContent = w[1]; $('who-role').textContent = w[2] + (isTouch ? ' · chạm ảnh để đổi' : ' · Q: đổi');
-};
-$('portrait').addEventListener('pointerdown', (e) => { if (UI.started && UI.onSwitch) UI.onSwitch(); e.preventDefault(); });
-$('switch-help').textContent = isTouch ? 'Chạm ảnh nhân vật góc trái trên để đổi giữa Aric và Trung.' : 'Bấm Q hoặc Tab để đổi giữa Aric và Trung (người giữ ngọn đèn).';
 const KEYMAP = { KeyJ: 0, Space: 0, Digit1: 0, KeyK: 1, Digit2: 1, KeyL: 2, Digit3: 2, ShiftLeft: 2, KeyU: 3, KeyI: 3, Digit4: 3, Semicolon: 3 };
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   UI.keys.add(e.code);
-  if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Tab') && UI.started && UI.onSwitch) UI.onSwitch();
   if (!e.repeat && e.code in KEYMAP && UI.started && UI.onSkill) UI.onSkill(KEYMAP[e.code]);
 });
 addEventListener('keyup', (e) => UI.keys.delete(e.code));

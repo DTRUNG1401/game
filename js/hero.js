@@ -11,16 +11,6 @@ export const SKILLS = [
   { name: 'Phượng Hoàng Bùng Nổ', desc: 'Dồn lực rồi bùng nổ cột lửa diện rộng', cd: 9 },
 ];
 
-export const SKILLS_TRUNG = [
-  { name: 'Chém kiếm', desc: 'Combo 3 nhát, nhát cuối đẩy lùi', cd: 0.28 },
-  { name: 'Tia sáng', desc: 'Chỉa kiếm bắn tia sáng liên tục 2,5 giây, chạm vật cản thì phản ngược lại', cd: 5 },
-  { name: 'Lao quang', desc: 'Bắn vệt sáng rồi dịch chuyển tới cuối vệt hoặc sát vật cản', cd: 4 },
-  { name: 'Bừng Sáng', desc: 'Bay lên, chỉa kiếm xuống bắn 3 tia liên tục trong 4,5 giây', cd: 20 },
-];
-function distSeg(px, pz, ax, az, bx, bz) {
-  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
-  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
-}
 const SPEED = 4.4;
 const SUN = new THREE.Color(1.0, 0.96, 0.86);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -31,15 +21,14 @@ export class Hero {
     this.pos = new THREE.Vector3(0.5, 0, 6.5);
     this.face = { x: 0, z: -1 };
     this.flip = 1;
-    this.cds = { aric: [0, 0, 0, 0], trung: [0, 0, 0, 0] }; this.cd = this.cds.aric; this.kind = 'aric'; this.skills = SKILLS;
-    this.comboI = 0; this.comboT = 0; this.chan = null; this.flyS = null; this.liftY = 0;
+    this.cd = [0, 0, 0, 0];
     this.lock = 0; this.pose = 'idle'; this.poseT = 0;
     this.walkT = 0; this.moving = false;
     this.timers = []; this.fx = []; this.projectiles = []; this.dashState = null; this.ultState = null; this.ghostT = 0;
     this.dummies = [];
 
     // Sprite nhân vật (atlas 6 tư thế x 3 hướng)
-    this.atlases = { aric: A.makeHeroAtlas('aric'), trung: A.makeHeroAtlas('trung') }; this.atlas = this.atlases.aric;
+    this.atlas = A.makeHeroAtlas();
     const w = A.FW / A.PPU, h = A.FH / A.PPU;
     const g = new THREE.PlaneGeometry(w, h);
     g.translate(0, h / 2 - 3 / A.PPU, 0);
@@ -55,7 +44,7 @@ export class Hero {
     // Texture dùng chung cho hiệu ứng
     this.t = {
       glow: A.makeGlow(), crescent: A.makeCrescent(), ring: A.makeRing(), rune: A.makeRune(), pillar: A.makePillar(),
-      fireball: A.makeFireball(), shadow: A.makeShadow(), beam: A.makeBeam(),
+      fireball: A.makeFireball(), shadow: A.makeShadow(),
     };
     this.quad = new THREE.PlaneGeometry(1, 1);
     this.sparks = new Particles(scene, 600, true);
@@ -117,19 +106,9 @@ export class Hero {
 
   // ------------------------------------------------------------------ Kỹ năng
   useSkill(i, ui) {
-    if (this.cd[i] > 0 || this.lock > 0 || this.ultState || this.chan || this.flyS) return false;
-    const set = this.kind === 'trung' ? [this.tSlash, this.tBeam, this.tDash, this.tFly] : [this.slash, this.fireball, this.dashSkill, this.ultimate];
-    set[i].call(this, ui);
-    this.cd[i] = this.skills[i].cd;
-    return true;
-  }
-  // Đổi giữa Aric và Trung (người giữ ngọn đèn)
-  switchTo(kind) {
-    if (this.kind === kind || this.lock > 0 || this.chan || this.flyS || this.dashState || this.ultState) return false;
-    this.kind = kind; this.atlas = this.atlases[kind]; this.mat.map = this.atlas.tex; this.mat.needsUpdate = true;
-    this.skills = kind === 'trung' ? SKILLS_TRUNG : SKILLS; this.cd = this.cds[kind]; this.comboI = 0; this.comboT = 0;
-    this.burst(this.pos.x, 1.1, this.pos.z, 30, kind === 'trung' ? [1, 0.9, 0.5, 1] : [1, 0.6, 0.3, 1], [1, 0.4, 0.1, 0], 5);
-    this.ring(this.pos.x, this.pos.z, 3, kind === 'trung' ? 0xffe08a : 0xff9a40, 0.4); this.hooks.flash(0.15);
+    if (this.cd[i] > 0 || this.lock > 0 || this.ultState) return false;
+    [this.slash, this.fireball, this.dashSkill, this.ultimate][i].call(this, ui);
+    this.cd[i] = SKILLS[i].cd;
     return true;
   }
 
@@ -319,117 +298,9 @@ export class Hero {
     this.hooks.shake(0.5); this.hooks.hitstop(0.09); this.hooks.flash(0.55);
   }
 
-  // ================================================================== Kỹ năng của Trung
-  // Tia bắn thẳng từ (x,z) theo (dx,dz); quái và hình nộm xuyên qua được, tường/vật cản chặn lại và trả về pháp tuyến
-  rayMarch(x, z, dx, dz, max) {
-    const w = this.world, saved = this.dummies.map((d) => d.col.r); this.dummies.forEach((d) => { d.col.r = 0; });
-    let t = 0, hit = false, nx = 0, nz = 0; const step = 0.08;
-    while (t < max) {
-      if (w.blocked(x + dx * (t + step), z + dz * (t + step), 0.05)) {
-        hit = true; const px = x + dx * t, pz = z + dz * t, fx = !w.blocked(px + dx * step, pz, 0.05), fz = !w.blocked(px, pz + dz * step, 0.05);
-        if (fx && !fz) { nx = 0; nz = -Math.sign(dz) || 1; } else if (fz && !fx) { nx = -Math.sign(dx) || 1; nz = 0; } else { nx = -dx; nz = -dz; }
-        break;
-      }
-      t += step;
-    }
-    this.dummies.forEach((d, i) => { d.col.r = saved[i]; });
-    return { t, hit, nx, nz };
-  }
-  beamPath(a, maxLen, bounces) {
-    const segs = []; let x = this.pos.x + a.x * 0.8, z = this.pos.z + a.z * 0.8, dx = a.x, dz = a.z, left = maxLen;
-    for (let k = 0; k <= bounces && left > 0.1; k++) {
-      const h = this.rayMarch(x, z, dx, dz, left);
-      segs.push({ x0: x, z0: z, x1: x + dx * h.t, z1: z + dz * h.t, dx, dz, len: h.t, hit: h.hit });
-      left -= h.t; if (!h.hit) break;
-      const dot = dx * h.nx + dz * h.nz; x += dx * h.t + h.nx * 0.12; z += dz * h.t + h.nz * 0.12; dx -= 2 * dot * h.nx; dz -= 2 * dot * h.nz;
-      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    }
-    return segs;
-  }
-  stripe(color, y) {
-    const m = new THREE.Mesh(this.quad, new THREE.MeshBasicMaterial({ map: this.t.beam, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    m.rotation.x = -Math.PI / 2; m.position.y = y; m.visible = false; this.scene.add(m); return m;
-  }
-  placeStripe(m, sg, width, op) {
-    m.visible = sg.len > 0.05; m.position.set((sg.x0 + sg.x1) / 2, m.position.y, (sg.z0 + sg.z1) / 2); m.rotation.z = Math.atan2(-sg.dz, sg.dx); m.scale.set(sg.len + 0.3, width, 1); m.material.opacity = op;
-  }
-  tSlash() {
-    const i = this.comboT > 0 ? this.comboI : 0, a = this.aim(3.4, 70); this.face2(a);
-    this.comboI = (i + 1) % 3; this.comboT = 0.8;
-    const dmg = [10, 10, 20][i], range = [2.5, 2.5, 3.0][i], knock = [0.5, 0.5, 2.6][i];
-    this.setPose('slash', 0.28); this.lock = 0.26; this.tryMove(a.x * [0.2, 0.2, 0.5][i], a.z * [0.2, 0.2, 0.5][i]);
-    const o = this.pos.clone();
-    this.later(0.07, () => {
-      let hit = 0;
-      for (const d of this.alive()) {
-        const dx = d.x - o.x, dz = d.z - o.z, dist = Math.hypot(dx, dz); if (dist > range) continue;
-        if ((dx * a.x + dz * a.z) / Math.max(dist, 0.001) < Math.cos(THREE.MathUtils.degToRad(70)) && dist > 0.9) continue;
-        d.hit(dmg, a.x, a.z, knock, i === 2); hit++; this.burst(d.x, 1.0, d.z, i === 2 ? 22 : 10, [1, 0.92, 0.5, 1], [1, 0.6, 0.15, 0], 4.5);
-      }
-      if (hit) { this.hooks.hitstop(i === 2 ? 0.09 : 0.05); this.hooks.shake(i === 2 ? 0.16 : 0.06); }
-    });
-    const ang = Math.atan2(-a.z * 0.65, a.x), size = i === 2 ? 4.4 : 3.4, grp = new THREE.Group(), m = this.billboard(this.t.crescent, size, i === 2 ? 0xfff0a0 : 0xffd35a, 0);
-    grp.add(m); grp.rotation.x = -PITCH; grp.position.set(this.pos.x + a.x * 1.15, groundY(this.pos.x, this.pos.z) + 0.95, this.pos.z + a.z * 1.15); this.scene.add(grp);
-    let t = 0, sgn = i % 2 ? -1 : 1;
-    this.addFx((dt) => { t += dt; const k = t / 0.24; if (k >= 1) { this.scene.remove(grp); m.material.dispose(); return false; } m.scale.set(size * (0.7 + 0.5 * k), size * (0.7 + 0.5 * k), 1); m.rotation.z = ang + sgn * (0.55 - 1.1 * k); m.material.opacity = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8; return true; });
-  }
-  tBeam() {
-    const a = this.aim(12, 40); this.face2(a);
-    this.chan = { t: 0, dur: 2.5, tick: 0, a, bounces: 4, width: 0.8, dmg: 8, meshes: Array.from({ length: 5 }, () => [this.stripe(0xffc040, 0.9), this.stripe(0xffffff, 0.92)]) };
-    this.lock = 2.6; this.hooks.shake(0.06);
-  }
-  updateChan(dt) {
-    const c = this.chan; c.t += dt; this.lock = Math.max(this.lock, 0.1); this.setPose('point', 0.1);
-    const segs = this.beamPath(c.a, 24, c.bounces), on = c.t >= 0.15, w = on ? (0.9 + 0.12 * Math.sin(c.t * 45)) * Math.min(1, (c.t - 0.15) / 0.1) * Math.max(0, Math.min(1, (c.dur - c.t) / 0.25)) : 0;
-    c.meshes.forEach(([wide, core], k) => { const sg = segs[k]; if (!sg || !on) { wide.visible = core.visible = false; return; } this.placeStripe(wide, sg, 1.7 * w, 0.8); this.placeStripe(core, sg, 0.55 * w, 1); });
-    if (on) {
-      for (const sg of segs) { const d = Math.random() * sg.len; this.sparks.emit({ x: sg.x0 + sg.dx * d, y: 0.9 + rand(-0.2, 0.2), z: sg.z0 + sg.dz * d, vx: rand(-0.6, 0.6), vy: rand(0, 0.6), vz: rand(-0.6, 0.6), life: 0.35, s0: 0.2, s1: 0, c0: [1, 0.9, 0.45, 1], c1: [1, 0.5, 0.1, 0] }); if (sg.hit) this.burst(sg.x1, 0.9, sg.z1, 2, [1, 0.9, 0.5, 1], [1, 0.4, 0.1, 0], 3); }
-      c.tick -= dt;
-      if (c.tick <= 0) { c.tick = 0.25; for (const d of this.alive()) for (const sg of segs) if (distSeg(d.x, d.z, sg.x0, sg.z0, sg.x1, sg.z1) <= c.width / 2 + 0.45) { d.hit(c.dmg, sg.dx, sg.dz, 0.4); break; } this.hooks.shake(0.03); }
-    }
-    if (c.t >= c.dur) { for (const [a, b] of c.meshes) { this.scene.remove(a); this.scene.remove(b); a.material.dispose(); b.material.dispose(); } this.chan = null; this.lock = 0.05; }
-  }
-  tDash(ui) {
-    const m = this.inputDir(ui) || this.face, l = Math.hypot(m.x, m.z) || 1, a = { x: m.x / l, z: m.z / l }; this.face2(a);
-    const h = this.rayMarch(this.pos.x, this.pos.z, a.x, a.z, 8.4), len = Math.max(0, Math.min(8, h.t - 0.35)), sx = this.pos.x, sz = this.pos.z, ex = sx + a.x * len, ez = sz + a.z * len;
-    this.setPose('dash', 0.25); this.lock = 0.25;
-    for (const d of this.alive()) if (distSeg(d.x, d.z, sx, sz, ex, ez) <= 0.9 + 0.45) { d.hit(30, a.x, a.z, 1.6, true); this.burst(d.x, 1, d.z, 16, [1, 0.9, 0.5, 1], [1, 0.4, 0.1, 0], 5); this.hooks.hitstop(0.05); }
-    const sg = { x0: sx, z0: sz, x1: ex, z1: ez, dx: a.x, dz: a.z, len }, wide = this.stripe(0xffc040, 0.9), core = this.stripe(0xffffff, 0.92); let t = 0;
-    this.addFx((dt) => { t += dt; const k = t / 0.4; if (k >= 1) { for (const q of [wide, core]) { this.scene.remove(q); q.material.dispose(); } return false; } this.placeStripe(wide, sg, 1.8 * (1 - k * 0.7), 0.8 * (1 - k)); this.placeStripe(core, sg, 0.55 * (1 - k * 0.7), 1 - k); return true; });
-    for (let k = 0; k < 6; k++) { const f = k / 6; this.mesh.position.set(sx + (ex - sx) * f, this.pos.y, sz + (ez - sz) * f); this.spawnGhost(); }
-    this.pos.x = ex; this.pos.z = ez; this.burst(ex, 1, ez, 24, [1, 0.92, 0.5, 1], [1, 0.45, 0.1, 0], 5); this.hooks.shake(0.12);
-  }
-  tFly() {
-    this.flyS = { t: 0, dur: 4.5, rx: this.pos.x + this.face.x * 2, rz: this.pos.z + this.face.z * 2, acc: 0, ph: 0 };
-    const r = this.flat(this.t.ring, 1.9, 0xffd35a, 0.9, 0.08); r.position.set(this.flyS.rx, 0.08, this.flyS.rz); this.scene.add(r); this.flyS.ret = r;
-    this.lock = 5; this.burst(this.pos.x, 1, this.pos.z, 40, [1, 0.9, 0.5, 1], [1, 0.5, 0.1, 0], 6); this.hooks.flash(0.3);
-  }
-  updateFly(dt, ui) {
-    const f = this.flyS, m = ui.move(); f.t += dt; this.lock = Math.max(this.lock, 0.1); this.setPose('fly', 0.1);
-    f.rx = Math.max(PLAY.xmin, Math.min(PLAY.xmax, f.rx + m.x * 7 * dt)); f.rz = Math.max(PLAY.zmin, Math.min(PLAY.zmax, f.rz + m.z * 7 * dt));
-    f.ret.position.set(f.rx, 0.08, f.rz); f.ret.rotation.z += dt * 1.8; f.ret.scale.setScalar(1.9 + Math.sin(f.t * 12) * 0.1);
-    const to = { x: f.rx - this.pos.x, z: f.rz - this.pos.z }; if (Math.hypot(to.x, to.z) > 0.2) this.face2(to);
-    f.acc += dt;
-    while (f.acc >= 1 / 3 && f.t < f.dur - 0.2) { f.acc -= 1 / 3; f.ph += 0.9; for (let k = 0; k < 3; k++) { const an = f.ph + k * 2.094; this.skyBeam(f.rx + Math.cos(an) * 0.8, f.rz + Math.sin(an) * 0.8); } }
-    if (f.t >= f.dur) { this.scene.remove(f.ret); f.ret.material.dispose(); this.flyS = null; this.lock = 0.2; this.burst(this.pos.x, 1, this.pos.z, 20, [1, 0.9, 0.5, 1], [1, 0.5, 0.1, 0], 4); }
-  }
-  skyBeam(x, z) {
-    for (const d of this.alive()) if (Math.hypot(d.x - x, d.z - z) <= 0.7 + 0.45) d.hit(8, d.x - x, d.z - z, 0.3);
-    const y = groundY(x, z), m = new THREE.Mesh(this.quad, new THREE.MeshBasicMaterial({ map: this.t.pillar, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, opacity: 0.9, fog: false, color: 0xffe08a }));
-    m.position.set(x, y + 3, z); m.rotation.x = TILT; m.scale.set(0.9, 6, 1); this.scene.add(m);
-    const fl = this.billboard(this.t.glow, 2.2, 0xfff0b0, 0.9); fl.rotation.x = -PITCH; fl.position.set(x, y + 0.4, z); this.scene.add(fl);
-    this.burst(x, y + 0.3, z, 6, [1, 0.92, 0.5, 1], [1, 0.5, 0.1, 0], 3); let t = 0;
-    this.addFx((dt) => { t += dt; const k = t / 0.16; if (k >= 1) { this.scene.remove(m); m.material.dispose(); this.dispose(fl); return false; } m.material.opacity = 0.9 * (1 - k); fl.material.opacity = 0.9 * (1 - k); m.scale.x = 0.9 * (1 - 0.4 * k); return true; });
-    this.hooks.shake(0.03);
-  }
-
   // ------------------------------------------------------------------ Cập nhật
   update(dt, ui) {
-    for (const k in this.cds) for (let i = 0; i < 4; i++) this.cds[k][i] = Math.max(0, this.cds[k][i] - dt);
-    this.comboT = Math.max(0, this.comboT - dt);
-    if (this.chan) this.updateChan(dt);
-    if (this.flyS) this.updateFly(dt, ui);
-    this.liftY += ((this.flyS ? 2.2 : 0) - this.liftY) * Math.min(1, dt * 8);
+    for (let i = 0; i < 4; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
     this.lock = Math.max(0, this.lock - dt);
     this.poseT = Math.max(0, this.poseT - dt);
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
@@ -455,7 +326,7 @@ export class Hero {
     this.setFrame(row, A.POSES.indexOf(pose));
     this.mesh.scale.x = this.flip;
     const bob = !this.poseT && this.moving ? Math.abs(Math.sin(this.walkT * 6 * Math.PI)) * 0.04 : (pose === 'idle' ? Math.sin(performance.now() / 420) * 0.012 : 0);
-    this.mesh.position.set(this.pos.x, this.pos.y + bob + this.liftY, this.pos.z);
+    this.mesh.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.shadow.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z + 0.05);
 
     // Hiệu ứng

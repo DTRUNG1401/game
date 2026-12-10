@@ -33,7 +33,7 @@ html, body {
 }
 body.playing #hud { display: flex; }
 .portrait { width: clamp(22px, 7vh, 30px); height: clamp(22px, 7vh, 30px); display: grid; place-items: center; background: #cf3a2e; border: 2px solid #f4ecd0; font-weight: 900; }
-#portrait { cursor: pointer; } #portrait:active { filter: brightness(1.3); } .who { display: flex; flex-direction: column; } .who span { opacity: 0.75; font-size: 0.85em; }
+.who { display: flex; flex-direction: column; } .who span { opacity: 0.75; font-size: 0.85em; }
 #toast {
   position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translate(-50%, -140%); padding: 4px 12px; background: var(--panel);
   border: 2px solid var(--edge); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); font-weight: bold; font-size: clamp(11px, 3.6vh, 16px);

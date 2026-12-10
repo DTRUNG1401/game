@@ -47,10 +47,8 @@ const hero = new Hero(scene, world, {
   },
 });
 
-UI.onSwitch = () => { const to = hero.kind === 'aric' ? 'trung' : 'aric'; if (hero.switchTo(to)) UI.setCharacter(to, hero.skills); };
-UI.setCharacter('aric', hero.skills);
 UI.onSkill = (i) => { if (!hero.useSkill(i, UI)) UI.flashSkill(i); };
-UI.onStart = () => UI.toast('Dùng 4 kỹ năng để đánh bù nhìn gỗ! Bấm Q để đổi sang Trung, người giữ ngọn đèn.', 4200);
+UI.onStart = () => UI.toast('Dùng 4 kỹ năng ở góc phải để đánh bù nhìn gỗ!', 3800);
 
 // ---- Camera theo nhân vật
 const camTarget = new THREE.Vector3(hero.pos.x, 0, hero.pos.z);
@@ -95,7 +93,7 @@ function loop(now) {
   post.u.focusY.value += ((tmp.y * 0.5 + 0.5) - post.u.focusY.value) * 0.5;
   post.u.flash.value = state.flash;
   post.u.time.value = now / 1000;
-  for (let i = 0; i < 4; i++) UI.setCd(i, hero.cd[i], hero.skills[i].cd);
+  for (let i = 0; i < 4; i++) UI.setCd(i, hero.cd[i], SKILLS[i].cd);
   post.render(scene, camera);
   frames++; fpsT += dt;
   if (fpsT > 1) {

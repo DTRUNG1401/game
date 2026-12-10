@@ -65,30 +65,15 @@ function blob(c, cx, cy, rad, pal, r) {
 
 // ---------------------------------------------------------------- Nhân vật Aric
 export const FW = 40, FH = 44;
-export const POSES = ['idle', 'walk0', 'walk1', 'slash', 'cast', 'dash', 'point', 'fly'];
+export const POSES = ['idle', 'walk0', 'walk1', 'slash', 'cast', 'dash'];
 export const DIRS = ['side', 'front', 'back'];
-const ARIC = {
+const K = {
   skin: '#f4cba0', skinD: '#d9a276', hair: '#6b3b1d', hairL: '#a0622e', hairD: '#40220f',
-  band: '#e0392d', bandD: '#a82418', scarf: '#cf3a2e', scarfD: '#8e251d', steel: '#b9c4d6', steelL: '#eaf1fb', steelD: '#7f8ca5', steelDD: '#4f5b73',
+  band: '#e0392d', bandD: '#a82418', steel: '#b9c4d6', steelL: '#eaf1fb', steelD: '#7f8ca5', steelDD: '#4f5b73',
   tunic: '#cf3a2e', tunicD: '#8e251d', belt: '#5a381b', gold: '#f3c43e', goldD: '#b88a1c',
   pants: '#3d4770', pantsD: '#2a3150', boot: '#5b3a20', bootD: '#3a2312', glove: '#6a4527',
-  blade: '#e6eef9', bladeD: '#9db0cc', eye: '#241526', lamp: '#ffb347', lampL: '#fff0a0', hem: '#8e251d', lantern: false,
+  blade: '#e6eef9', bladeD: '#9db0cc', eye: '#241526',
 };
-const TRUNG = {
-  skin: '#f4cba0', skinD: '#d9a276', hair: '#2c2236', hairL: '#4f3f63', hairD: '#150f1d',
-  band: '#2c2236', bandD: '#150f1d', scarf: '#d8382e', scarfD: '#9a2418',
-  steel: '#f3efe4', steelL: '#ffffff', steelD: '#cfc8b4', steelDD: '#a89f88',
-  tunic: '#f3efe4', tunicD: '#c9c2ae', belt: '#4a3a2a', gold: '#f3c43e', goldD: '#b88a1c',
-  pants: '#383a58', pantsD: '#262842', boot: '#4a3426', bootD: '#2e1f15', glove: '#e6dcc4',
-  blade: '#fff3b8', bladeD: '#f3c43e', eye: '#241526', lamp: '#ffb347', lampL: '#fff0a0',
-  hem: '#f3c43e', lantern: true,
-};
-let K = ARIC;   // bảng màu đang vẽ (Aric hoặc Trung, người giữ ngọn đèn)
-// Đèn lồng nhỏ bên hông của người giữ ngọn đèn
-function lantern(c, x, y) {
-  R(c, x, y, 1, 7, K.belt); R(c, x - 2, y + 7, 5, 1, K.goldD); R(c, x - 2, y + 8, 5, 4, K.lamp); R(c, x - 1, y + 9, 3, 2, K.lampL); R(c, x - 2, y + 12, 5, 1, K.goldD);
-  P(c, x, y + 10, '#ffffff');
-}
 
 function sword(c, x0, y0, x1, y1) {
   line(c, x0, y0, x1, y1, K.bladeD, 3);
@@ -104,14 +89,14 @@ function sword(c, x0, y0, x1, y1) {
 }
 
 function drawSide(c, pose) {
-  const swing = { idle: 0, walk0: 3, walk1: -3, slash: 3, cast: 0, dash: 6, point: 0, fly: 0 }[pose];
+  const swing = { idle: 0, walk0: 3, walk1: -3, slash: 3, cast: 0, dash: 6 }[pose];
   const bob = pose === 'walk1' ? -1 : 0;
   const lean = pose === 'dash' ? 2 : 0;
   const t = pose === 'walk0' ? 0 : pose === 'walk1' ? 1 : 0;
   // Khăn đỏ bay phía sau
   const sw = pose === 'dash' ? 4 : t;
-  line(c, 16 + lean, 18 + bob, 9 + lean - sw, 21 + bob + sw, K.scarf, 3);
-  line(c, 9 + lean - sw, 21 + bob + sw, 5 + lean - sw * 1.5, 25 + bob + sw, K.scarfD, 2);
+  line(c, 16 + lean, 18 + bob, 9 + lean - sw, 21 + bob + sw, K.tunic, 3);
+  line(c, 9 + lean - sw, 21 + bob + sw, 5 + lean - sw * 1.5, 25 + bob + sw, K.tunicD, 2);
   // Tóc đuôi ngựa
   line(c, 18 + lean, 8 + bob, 12 + lean - sw, 12 + bob + 1, K.hair, 3);
   line(c, 12 + lean - sw, 13 + bob, 10 + lean - sw * 1.4, 17 + bob + sw, K.hairD, 2);
@@ -128,7 +113,7 @@ function drawSide(c, pose) {
   };
   leg(17, -swing, swing < 0 ? 1 : 0, true);
   // Thân: váy tunic + giáp
-  R(c, 15 + lean, 29 + bob, 11, 5, K.tunic); R(c, 15 + lean, 33 + bob, 11, 1, K.hem);
+  R(c, 15 + lean, 29 + bob, 11, 5, K.tunic); R(c, 15 + lean, 33 + bob, 11, 1, K.tunicD);
   R(c, 22 + lean, 29 + bob, 3, 5, K.tunicD);
   R(c, 16 + lean, 19 + bob, 10, 10, K.steel);
   R(c, 16 + lean, 19 + bob, 2, 9, K.steelL); R(c, 23 + lean, 19 + bob, 3, 10, K.steelD);
@@ -137,9 +122,8 @@ function drawSide(c, pose) {
   R(c, 16 + lean, 28 + bob, 10, 2, K.belt); R(c, 20 + lean, 28 + bob, 2, 2, K.gold);
   // Chân trước
   leg(21, swing, swing > 0 ? 1 : 0, false);
-  if (K.lantern) lantern(c, 17 + lean, 27 + bob);
   // Khăn quanh cổ
-  R(c, 17 + lean, 17 + bob, 9, 3, K.scarf); R(c, 17 + lean, 19 + bob, 9, 1, K.scarfD);
+  R(c, 17 + lean, 17 + bob, 9, 3, K.tunic); R(c, 17 + lean, 19 + bob, 9, 1, K.tunicD);
   // Đầu
   R(c, 19 + lean, 7 + bob, 8, 10, K.skin); R(c, 19 + lean, 15 + bob, 8, 2, K.skinD);
   R(c, 20 + lean, 11 + bob, 2, 2, K.skinD); // tai
@@ -161,12 +145,6 @@ function drawSide(c, pose) {
   } else if (pose === 'cast') {
     R(c, 22 + lean, 12, 3, 9, K.tunic); R(c, 22 + lean, 10, 3, 3, K.glove);
     sword(c, 23, 11, 23, 0);
-  } else if (pose === 'point') {
-    R(c, 22 + lean, 21, 6, 3, K.tunic); R(c, 27, 21, 3, 3, K.glove);
-    sword(c, 29, 22, 39, 22);
-  } else if (pose === 'fly') {
-    R(c, 22 + lean, 21, 5, 3, K.tunic); R(c, 26, 22, 3, 3, K.glove);
-    sword(c, 28, 24, 33, 40);
   } else if (pose === 'dash') {
     R(c, 17 + lean, 22, 6, 3, K.tunic); R(c, 14 + lean, 24, 4, 3, K.glove);
     sword(c, 15, 26, 2, 33);
@@ -178,7 +156,7 @@ function drawSide(c, pose) {
 }
 
 function drawFront(c, pose, back) {
-  const swing = { idle: 0, walk0: 1, walk1: -1, slash: 0, cast: 0, dash: 0, point: 0, fly: 0 }[pose];
+  const swing = { idle: 0, walk0: 1, walk1: -1, slash: 0, cast: 0, dash: 0 }[pose];
   const bob = pose === 'walk0' || pose === 'walk1' ? (pose === 'walk0' ? 0 : -1) : 0;
   const crouch = pose === 'dash' ? 2 : 0;
   const apart = pose === 'dash' ? 3 : pose === 'slash' ? 2 : 0;
@@ -191,7 +169,7 @@ function drawFront(c, pose, back) {
   }
   const b = bob + crouch;
   // Váy + thân giáp
-  R(c, 14, 29 + b, 12, 5, K.tunic); R(c, 14, 33 + b, 12, 1, K.hem); R(c, 22, 29 + b, 4, 5, K.tunicD);
+  R(c, 14, 29 + b, 12, 5, K.tunic); R(c, 14, 33 + b, 12, 1, K.tunicD); R(c, 22, 29 + b, 4, 5, K.tunicD);
   R(c, 15, 19 + b, 10, 10, K.steel); R(c, 15, 19 + b, 2, 9, K.steelL); R(c, 23, 19 + b, 2, 10, K.steelD);
   R(c, 15, 27 + b, 10, 1, K.steelDD);
   if (!back) {
@@ -203,10 +181,9 @@ function drawFront(c, pose, back) {
     R(c, 27, 10 + b, 2, 3, K.gold);
   }
   R(c, 15, 28 + b, 10, 2, K.belt); R(c, 19, 28 + b, 2, 2, K.gold);
-  if (K.lantern) lantern(c, back ? 25 : 14, 27 + b);
   // Cổ + khăn
-  R(c, 14, 17 + b, 12, 3, K.scarf); R(c, 14, 19 + b, 12, 1, K.scarfD);
-  if (back) { R(c, 17, 20 + b, 4, 8 + (pose === 'walk1' ? 1 : 0), K.scarf); R(c, 17, 26 + b, 4, 2, K.scarfD); }
+  R(c, 14, 17 + b, 12, 3, K.tunic); R(c, 14, 19 + b, 12, 1, K.tunicD);
+  if (back) { R(c, 17, 20 + b, 4, 8 + (pose === 'walk1' ? 1 : 0), K.tunic); R(c, 17, 26 + b, 4, 2, K.tunicD); }
   // Đầu
   if (!back) {
     R(c, 15, 7 + b, 10, 10, K.skin); R(c, 15, 15 + b, 10, 2, K.skinD);
@@ -236,12 +213,6 @@ function drawFront(c, pose, back) {
   } else if (pose === 'cast') {
     R(c, 26, 11, 3, 11, K.tunic); R(c, 26, 9, 3, 3, K.glove);
     sword(c, 27, 10, 27, 0);
-  } else if (pose === 'point') {
-    R(c, 26, 21 + b, 7, 3, K.tunic); R(c, 32, 21 + b, 3, 3, K.glove);
-    sword(c, 34, 22, 39, 22);
-  } else if (pose === 'fly') {
-    R(c, 26, 22 + b, 4, 4, K.tunic); R(c, 27, 26 + b, 3, 3, K.glove);
-    sword(c, 28, 29, 31, 42);
   } else {
     R(c, 26, 22 + b, 3, 4 - swL, K.tunic); R(c, 26, 26 + b - swL, 3, 3, K.glove);
     if (!back) { // chuôi kiếm trên vai
@@ -250,8 +221,7 @@ function drawFront(c, pose, back) {
   }
 }
 
-export function makeHeroAtlas(kind = 'aric') {
-  K = kind === 'trung' ? TRUNG : ARIC;
+export function makeHeroAtlas() {
   const cols = POSES.length, rows = DIRS.length;
   const [c, x] = cv(FW * cols, FH * rows);
   DIRS.forEach((dir, r) => POSES.forEach((pose, i) => {
@@ -260,7 +230,7 @@ export function makeHeroAtlas(kind = 'aric') {
     x.restore();
     outline(x, i * FW, r * FH, FW, FH, '#1a1220');
   }));
-  K = ARIC; return { tex: tex(c), cols, rows };
+  return { tex: tex(c), cols, rows };
 }
 
 // ---------------------------------------------------------------- Cây, bụi, cỏ hoa
@@ -481,12 +451,6 @@ export function makeGlow(inner = 'rgba(255,255,255,1)', mid = 'rgba(255,255,255,
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return tex(c, { smooth: true });
 }
-export function makeBeam() {
-  const [c, x] = cv(8, 32), g = x.createLinearGradient(0, 0, 0, 32);
-  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.35, 'rgba(255,255,255,0.65)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.65, 'rgba(255,255,255,0.65)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 8, 32);
-  return tex(c, { smooth: true });
-}
 export function makeShadow() {
   const [c, x] = cv(64, 64);
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -584,16 +548,5 @@ export function makeSkillIcons() {
       x.fillStyle = '#ff7a1c'; x.beginPath(); x.moveTo(12, 3); x.lineTo(15, 10); x.lineTo(22, 8); x.lineTo(16, 14); x.lineTo(19, 21); x.lineTo(12, 17); x.lineTo(5, 21); x.lineTo(8, 14); x.lineTo(2, 8); x.lineTo(9, 10); x.closePath(); x.fill();
       x.fillStyle = '#ffd23a'; x.beginPath(); x.moveTo(12, 8); x.lineTo(14, 13); x.lineTo(12, 17); x.lineTo(10, 13); x.closePath(); x.fill();
     }),
-  ];
-}
-
-// Biểu tượng 4 chiêu của Trung
-export function makeTrungIcons() {
-  const mk = (draw) => { const [c, x] = cv(24, 24); draw(x); return c.toDataURL(); };
-  return [
-    mk((x) => { line(x, 4, 20, 19, 4, '#f3c43e', 3); line(x, 4, 19, 19, 3, '#fff3b8', 1); x.strokeStyle = '#ffe08a'; x.lineWidth = 2; x.beginPath(); x.arc(14, 14, 9, 3.6, 5.5); x.stroke(); }),
-    mk((x) => { R(x, 2, 10, 20, 4, '#ffc040'); R(x, 2, 11, 20, 2, '#ffffff'); R(x, 3, 14, 4, 5, '#8a5a2a'); }),
-    mk((x) => { for (let i = 0; i < 3; i++) { line(x, 3 + i * 6, 5, 8 + i * 6, 12, '#ffd35a', 2); line(x, 8 + i * 6, 12, 3 + i * 6, 19, '#ffd35a', 2); } }),
-    mk((x) => { x.fillStyle = '#ffd35a'; x.beginPath(); x.arc(12, 12, 4, 0, 7); x.fill(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line(x, 12 + Math.cos(a) * 6, 12 + Math.sin(a) * 6, 12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10, '#fff3b8', 1); } }),
   ];
 }
