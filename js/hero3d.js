@@ -49,8 +49,8 @@ export class HeroRig {
     const scarf = part(new THREE.TorusGeometry(0.19, 0.055, 8, 16), RED); scarf.rotation.x = Math.PI / 2; this.torso.add(at(scarf, 0, 0.56, 0));
     // đèn lồng bên hông (sáng)
     const lampBox = part(new THREE.BoxGeometry(0.1, 0.13, 0.1), 0xffd35a, { basic: true, ol: 1.25 }); this.torso.add(at(lampBox, 0.27, 0.02, 0.06));
-    const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffd060, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, opacity: 0.8 }));
-    lampGlow.scale.setScalar(0.9); lampGlow.renderOrder = 400; lampBox.add(lampGlow);
+    const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffd060, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, transparent: true, opacity: 0.8 }));
+    lampGlow.scale.setScalar(0.9); lampBox.add(lampGlow);
     // áo choàng
     this.cape = grp(0, 0.56, -0.16, this.torso);
     const capeGeo = new THREE.PlaneGeometry(0.5, 0.72); capeGeo.translate(0, -0.36, 0);
@@ -81,8 +81,8 @@ export class HeroRig {
     rot.add(at(part(new THREE.BoxGeometry(0.26, 0.06, 0.07), TRIM), 0, 0, 0.13));
     const blade = part(new THREE.BoxGeometry(0.11, 0.035, 1.05), 0xffe08a, { basic: true, ol: 1.18 }); rot.add(at(blade, 0, 0, 0.68));
     const tip = part(new THREE.ConeGeometry(0.055, 0.2, 4), 0xfff2b0, { basic: true, ol: 1.2 }); tip.rotation.x = Math.PI / 2; rot.add(at(tip, 0, 0, 1.3));
-    this.bladeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffc040, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, opacity: 0.7 }));
-    this.bladeGlow.scale.setScalar(1.6); this.bladeGlow.renderOrder = 400; rot.add(at(this.bladeGlow, 0, 0, 0.75));
+    this.bladeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffc040, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, transparent: true, opacity: 0.7 }));
+    this.bladeGlow.scale.setScalar(1.6); rot.add(at(this.bladeGlow, 0, 0, 0.75));
     this.root.traverse((c) => { c.frustumCulled = false; if (c.isMesh) c.castShadow = true; });
     this.faceYaw = 0;
   }

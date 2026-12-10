@@ -23,26 +23,26 @@ export class Hero {
     this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy; this.cd = [0, 0, 0, 0];
     this.state = 'free'; this.lock = 0; this.iframes = 0; this.invuln = false; this.lift = 0; this.flashT = 0;
     this.combo = { i: 0, window: 0, swing: null, queued: false };
-    this.dash = null; this.fly = null; this.fx = []; this.timers = []; this.walkT = 0; this.flyK = 0; this.hurtT = 0; this.cast = null; this.moving = false; this.runK = 0; this.combatK = 0; this.combatT = 0; this.speedK = 0; this.moveDir = { x: 0, z: 0 }; this.lastStep = 0;
+    this.dash = null; this.fly = null; this.fx = []; this.timers = []; this.dead = false; this.respawnT = 0; this.spawn = { x: spawn.x, z: spawn.z }; this.walkT = 0; this.flyK = 0; this.hurtT = 0; this.cast = null; this.moving = false; this.runK = 0; this.combatK = 0; this.combatT = 0; this.speedK = 0; this.moveDir = { x: 0, z: 0 }; this.lastStep = 0;
     this.buildVisual();
   }
 
   // ------------------------------------------------------------------ Hình dạng (đổi bằng ảnh sau này)
   buildVisual() {
     const sc = this.ctx.scene;
-    this.aura = V.glow(6, 0xffc860, { opacity: 0.22, order: V.ORDER.glow });
+    this.aura = V.glow(6, 0xffc860, { opacity: 0.22 });
     this.rig = new HeroRig(); this.up = this.rig.root;   // mô hình 3D có xương, gốc ở chân
     // Dạng ánh sáng khi Lao quang
-    this.orb = V.upright(); const og = V.glow(2.4, 0xfff0b0, { upright: true, order: V.ORDER.fx }), oc = V.disc(0.3, 0xffffff, { upright: true, additive: true, order: V.ORDER.fx + 1 });
+    this.orb = V.upright(); const og = V.glow(2.4, 0xfff0b0, { upright: true }), oc = V.disc(0.3, 0xffffff, { upright: true, additive: true });
     this.orb.add(og, oc); og.position.y = oc.position.y = 0.8; this.orb.visible = false;
     // Vòng ngắm Bừng Sáng (nằm trên mặt đất)
     this.reticle = new THREE.Group();
-    this.reticle.position.y = 0.05; this.reticle.add(V.ring(0.85, 0.95, 0xffd35a, { additive: true, order: V.ORDER.over }), V.ring(0.4, 0.46, 0xfff0b0, { additive: true, order: V.ORDER.over }), V.disc(0.08, 0xffffff, { additive: true, order: V.ORDER.over }));
-    for (let i = 0; i < 4; i++) { const t = V.rect(0.3, 0.07, 0xffd35a, { additive: true, order: V.ORDER.over }); t.position.set(Math.cos(i * 1.5708) * 1.15, 0, Math.sin(i * 1.5708) * 1.15); t.rotation.y = -i * 1.5708; this.reticle.add(t); }
+    this.reticle.position.y = 0.05; this.reticle.add(V.ring(0.85, 0.95, 0xffd35a, { additive: true }), V.ring(0.4, 0.46, 0xfff0b0, { additive: true }), V.disc(0.08, 0xffffff, { additive: true }));
+    for (let i = 0; i < 4; i++) { const t = V.rect(0.3, 0.07, 0xffd35a, { additive: true }); t.position.set(Math.cos(i * 1.5708) * 1.15, 0, Math.sin(i * 1.5708) * 1.15); t.rotation.y = -i * 1.5708; this.reticle.add(t); }
     this.reticle.visible = false;
     // Xem trước hướng khi giữ-kéo nút chiêu
-    this.aimG = new THREE.Group(); this.aimLine = V.beam(1, 1, 0xffe08a, { opacity: 0.55, order: V.ORDER.shadow + 1 });
-    this.aimArc = V.arc(0.6, 1, 130, 0xffe08a, { additive: true, opacity: 0.5, order: V.ORDER.shadow + 1 }); this.aimG.add(this.aimLine, this.aimArc); this.aimG.visible = false;
+    this.aimG = new THREE.Group(); this.aimLine = V.beam(1, 1, 0xffe08a, { opacity: 0.55 });
+    this.aimArc = V.arc(0.6, 1, 130, 0xffe08a, { additive: true, opacity: 0.5 }); this.aimG.add(this.aimLine, this.aimArc); this.aimG.visible = false;
     sc.add(this.aura, this.up, this.orb, this.reticle, this.aimG);
     this.syncVisual(0);
   }
@@ -102,8 +102,14 @@ export class Hero {
   hurt(dmg) {
     if (this.invuln || this.iframes > 0 || this.hp <= 0) return false;
     this.hp = Math.max(0, this.hp - dmg); this.iframes = 0.6; this.flashT = 0.12; this.hurtT = 0.25;
-    this.ctx.hooks.number(this.pos.x, this.pos.z, dmg, false, true, 2); this.ctx.hooks.shake(0.1);
+    this.ctx.hooks.number(this.pos.x, this.pos.z, dmg, false, true, 2.6); this.ctx.hooks.shake(0.1);
+    if (this.hp <= 0) this.down();
     return true;
+  }
+  // Gục: nằm yên một lúc rồi đứng dậy ở điểm xuất phát (chưa có màn hình thua; sẽ làm khi có cột đèn lưu game)
+  down() {
+    this.dead = true; this.respawnT = 2.6; this.combo.swing = null; this.combo.queued = false; this.dash = null; this.fly = null; this.cast = null; this.state = 'free'; this.reticle.visible = false; this.lift = 0; this.invuln = false;
+    this.ctx.hooks.toast(T.heroDown, 2400);
   }
   heal(v) { this.hp = Math.min(this.stats.maxHp, this.hp + v); }
   restoreEnergy(v = this.stats.maxEnergy) { this.energy = Math.min(this.stats.maxEnergy, this.energy + v); }
@@ -128,7 +134,7 @@ export class Hero {
 
   useSkill(i, aim = { mode: 'key' }) {
     this.aimReq = aim; this.combatT = 1.5;   // vào tư thế chiến đấu
-    if (this.hp <= 0) return false;
+    if (this.hp <= 0 || this.dead) return false;
     if (i === 0) return this.slashSkill();
     if (this.state !== 'free' || this.lock > 0 || this.cd[i] > 0) return false;
     return [null, this.beamSkill, this.dashSkill, this.flightSkill][i].call(this);
@@ -148,7 +154,7 @@ export class Hero {
     this.ctx.ui.setCombo(i + 1);
     this.tryMove(a.x * S.lunge[i], a.z * S.lunge[i]);
     // vệt chém vàng
-    const big = i === 2, m = V.arc(0.6, S.range[i] + 0.3, S.arcDeg[i], big ? 0xffe08a : 0xffc850, { additive: true, opacity: 0, order: V.ORDER.fx });
+    const big = i === 2, m = V.arc(0.6, S.range[i] + 0.3, S.arcDeg[i], big ? 0xffe08a : 0xffc850, { additive: true, opacity: 0 });
     m.position.set(this.pos.x, 0.5, this.pos.z); m.rotation.y = V.angleOf(a.x, a.z) + c.swing.sign * 0.5; this.ctx.scene.add(m);
     let t = 0; const dur = S.recover[i] * 0.9, rot0 = m.rotation.y, face0 = V.angleOf(a.x, a.z);
     this.addFx((dt) => {
@@ -180,7 +186,7 @@ export class Hero {
     this.cd[1] = S.cd; this.lock = S.windup + 0.12; this.state = 'free'; this.cast = { t: 0, dur: 0.34 };
     const o = { x: this.pos.x, z: this.pos.z };
     // tụ sáng trước khi bắn
-    const charge = V.glow(1.8, 0xffe08a, { opacity: 0, order: V.ORDER.fx }); this.ctx.scene.add(charge); let t = 0;
+    const charge = V.glow(1.8, 0xffe08a, { opacity: 0 }); this.ctx.scene.add(charge); let t = 0;
     this.addFx((dt) => { t += dt; const k = t / S.windup; if (k >= 1) { V.kill(this.ctx.scene, charge); return false; } charge.position.set(this.pos.x + a.x * 0.8, 0.8, this.pos.z + a.z * 0.8); charge.material.opacity = k; return true; });
     this.later(S.windup, () => this.fireBeam(o, a, S));
     return true;
@@ -191,7 +197,7 @@ export class Hero {
       e.hit(S.damage, { dx: a.x, dz: a.z, knock: 1.2 }); this.ctx.particles.burst(e.x, e.z, 14, 5, { size: 0.22 });
     }
     const g = new THREE.Group(); g.position.set(sx, 0.8, sz); g.rotation.y = V.angleOf(a.x, a.z);
-    const wide = V.beam(1, S.width * 1.6, 0xffc040, { opacity: 0.7, order: V.ORDER.fx }), core = V.beam(1, S.width * 0.45, 0xffffff, { order: V.ORDER.fx + 1 });
+    const wide = V.beam(1, S.width * 1.6, 0xffc040, { opacity: 0.7 }), core = V.beam(1, S.width * 0.45, 0xffffff, {});
     g.add(wide, core); g.scale.x = Math.max(len, 0.01); this.ctx.scene.add(g);
     for (let i = 0; i < 26; i++) { const d = Math.random() * len; this.ctx.particles.emit({ x: sx + a.x * d, z: sz + a.z * d, vx: rand(-1, 1) - a.x * 2, vz: rand(-1, 1) - a.z * 2, life: rand(0.3, 0.6), s0: 0.2, s1: 0, drag: 2 }); }
     this.ctx.particles.burst(sx, sz, 12, 4, { size: 0.25 });
@@ -226,7 +232,7 @@ export class Hero {
     }
   }
   spawnTrail() {
-    const g = V.glow(1.5, 0xffd35a, { opacity: 0.8, order: V.ORDER.fx }); g.position.set(this.pos.x, 0.7, this.pos.z); this.ctx.scene.add(g); let t = 0;
+    const g = V.glow(1.5, 0xffd35a, { opacity: 0.8 }); g.position.set(this.pos.x, 0.7, this.pos.z); this.ctx.scene.add(g); let t = 0;
     this.addFx((dt) => { t += dt; const k = t / 0.3; if (k >= 1) { V.kill(this.ctx.scene, g); return false; } g.material.opacity = 0.8 * (1 - k); g.scale.setScalar(1 - 0.5 * k); return true; });
   }
 
@@ -257,10 +263,10 @@ export class Hero {
     for (const e of this.alive()) if (Math.hypot(e.x - x, e.z - z) <= S.radius + e.r) e.hit(S.damage, { dx: e.x - x, dz: e.z - z, knock: 0.3 });
     // cột sáng đứng thẳng rơi từ trời xuống chỗ ngắm
     const col = V.upright(); col.position.set(x, 0, z);
-    const w = V.beam(7, 0.7, 0xffc040, { upright: true, opacity: 0.85, order: V.ORDER.fx }), c = V.beam(7, 0.22, 0xffffff, { upright: true, order: V.ORDER.fx + 1 });
+    const w = V.beam(7, 0.7, 0xffc040, { upright: true, opacity: 0.85 }), c = V.beam(7, 0.22, 0xffffff, { upright: true });
     w.rotation.z = c.rotation.z = Math.PI / 2; col.add(w, c); this.ctx.scene.add(col);
-    const fl = V.glow(2.6, 0xfff0b0, { order: V.ORDER.fx + 1 }); fl.position.set(x, 0.3, z); this.ctx.scene.add(fl);
-    const rg = V.ring(0.6, 0.7, 0xffd35a, { additive: true, order: V.ORDER.fx }); rg.position.set(x, 0.05, z); this.ctx.scene.add(rg);
+    const fl = V.glow(2.6, 0xfff0b0, {}); fl.position.set(x, 0.3, z); this.ctx.scene.add(fl);
+    const rg = V.ring(0.6, 0.7, 0xffd35a, { additive: true }); rg.position.set(x, 0.05, z); this.ctx.scene.add(rg);
     this.ctx.particles.burst(x, z, 12, 5, { size: 0.22, life: 0.5 });
     let t = 0; this.addFx((dt) => {
       t += dt; const k = t / 0.16;
@@ -276,6 +282,13 @@ export class Hero {
     this.combatT = Math.max(0, this.combatT - dt); this.hurtT = Math.max(0, this.hurtT - dt);
     if (this.cast) { this.cast.t += dt; if (this.cast.t >= this.cast.dur) this.cast = null; }
     this.lock = Math.max(0, this.lock - dt); this.iframes = Math.max(0, this.iframes - dt); this.flashT = Math.max(0, this.flashT - dt);
+    if (this.dead) {
+      this.respawnT -= dt; this.hurtT = 0.25;
+      if (this.respawnT <= 0) { this.dead = false; this.hp = this.stats.maxHp; this.pos.x = this.spawn.x; this.pos.z = this.spawn.z; this.iframes = 2; this.ctx.hooks.toast(T.heroBack, 1500); }
+      for (let i = this.fx.length - 1; i >= 0; i--) if (!this.fx[i](dt)) this.fx.splice(i, 1);
+      this.syncVisual(dt); return;
+    }
+    if (TRAINING.enabled) this.hp = Math.min(this.stats.maxHp, this.hp + TRAINING.hpRegen * dt);
     if (TRAINING.enabled) this.energy = Math.min(this.stats.maxEnergy, this.energy + TRAINING.energyRegen * dt);
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
 

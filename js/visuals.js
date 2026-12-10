@@ -2,14 +2,10 @@
    Vật thể có hướng: lấy +x cục bộ là phía trước; quay quanh Y bằng angleOf(dx, dz). */
 import * as THREE from '../lib/three.module.min.js';
 
-export const ORDER = { ground: 0, shadow: 1, glow: 2, prop: 3, body: 5, weapon: 7, fx: 400, over: 420 };
 export const VIEW = { pitch: 0.6 };   // góc camera so với mặt ngang (rad); đặt bằng setPitch trước khi dựng cảnh
 export const setPitch = (deg) => { VIEW.pitch = (deg * Math.PI) / 180; };
 // Nhóm "đứng thẳng": quay mặt về camera, gốc ở chân, trục y cục bộ = hướng lên của màn hình
 export const upright = () => { const g = new THREE.Group(); g.rotation.x = -VIEW.pitch; return g; };
-// Thứ tự vẽ theo chiều sâu (z lớn = gần camera = vẽ sau); local 0..2 để xếp lớp trong cùng một nhân vật
-export const depthOrder = (z, local = 0) => 100 + Math.round((z + 40) * 10) * 3 + local;
-export function setOrder(obj, base) { obj.traverse((c) => { if (c.isMesh) c.renderOrder = base + (c.userData.l || 0); }); }
 export const angleOf = (dx, dz) => Math.atan2(-dz, dx);
 
 function makeMat(color, o) {
@@ -22,7 +18,7 @@ function makeMat(color, o) {
 function mk(g, color, o = {}) {
   if (!o.upright) g.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, makeMat(color, o));
-  m.renderOrder = o.order ?? ORDER.prop; m.frustumCulled = false;
+  m.frustumCulled = false;
   return m;
 }
 export const disc = (r, color, o) => mk(new THREE.CircleGeometry(r, 28), color, o);
@@ -77,9 +73,3 @@ export function skillIcon(id) {
   return c.toDataURL();
 }
 
-// Tấm hình đứng thẳng (nhân vật, vật thể): gốc ở chân. Thêm vào nhóm upright().
-export function sprite(texture, w, h, o = {}) {
-  const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }));
-  m.renderOrder = o.order ?? ORDER.body; m.frustumCulled = false; return m;
-}

@@ -10,7 +10,7 @@ export const T = {
   hp: 'Máu',
   energy: 'Năng lượng đèn',
   notEnoughEnergy: 'Không đủ năng lượng đèn!',
-  tutorial: 'Sân tập: đánh hình nộm, thử cả 4 chiêu. Bừng Sáng sẽ hỏi bạn đốt ký ức nào.',
+  tutorial: 'Sân tập: đánh Sói, Dơi, Gấu; bấm B gọi Sói Chúa. Bừng Sáng sẽ hỏi bạn đốt ký ức nào.',
   trainingRegen: 'Ở sân tập, năng lượng đèn tự hồi dần.',
   comboLabel: 'Chuỗi',
   flying: 'Bừng Sáng! Dùng WASD dời vòng ngắm.',
@@ -33,4 +33,9 @@ export const T = {
   pages: 'trang sổ',
   // Hình nộm
   dummyDown: 'Hình nộm đã đổ!',
+  bossButton: 'Gọi Sói Chúa (B)',
+  bossCalled: 'Sói Chúa xuất hiện!',
+  bossHere: 'Sói Chúa đang ở đây rồi!',
+  heroDown: 'Trung gục ngã... ánh sáng đang hồi lại.',
+  heroBack: 'Trung đứng dậy.',
 };

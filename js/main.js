@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { Arena } from './arena.js';
 import { Hero } from './hero.js';
-import { spawnEnemy } from './enemy.js';
+import { spawnEnemy, Monster, EnemyShots } from './enemy.js';
 import { Memory } from './memory.js';
 import { Particles, pointScale } from './particles.js';
 import { UI } from './ui.js';
@@ -34,6 +34,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const arena = new Arena(scene, ARENAS.training);
 const memory = new Memory();
 const particles = new Particles(scene, 1800);
+const smoke = new Particles(scene, 700, { additive: false });   // khói tan của quái
 
 // ---- Hiệu ứng chung (rung, dừng khung, chớp, số sát thương, chiếu tọa độ)
 const state = { shake: 0, hitstop: 0, flash: 0, paused: false };
@@ -67,9 +68,27 @@ function askMemory(done) {
   });
 }
 
-const ctx = { scene, arena, particles, hooks, ui: UI, memory, enemies: [], askMemory };
+const ctx = { scene, arena, particles, smoke, hooks, ui: UI, memory, enemies: [], askMemory, hero: null };
+const shots = new EnemyShots(ctx);
+ctx.shoot = (x, y, z, dx, dz, sp, dmg) => shots.fire(x, y, z, dx, dz, sp, dmg);
+ctx.slam = (x, z, radius) => {   // đập đất: sóng xung kích + bụi
+  const ring = V.ring(0.5, 0.7, 0xb06aff, { additive: true, opacity: 0.9 }); ring.position.set(x, 0.06, z); scene.add(ring);
+  const fl = V.glow(radius * 2.2, 0x8a3aff, { opacity: 0.6 }); fl.position.set(x, 0.05, z); scene.add(fl); let t = 0;
+  ctx.fx.push((dt) => { t += dt; const k = t / 0.45; if (k >= 1) { V.kill(scene, ring); V.kill(scene, fl); return false; } ring.scale.setScalar(1 + radius * 1.6 * k); ring.material.opacity = 0.9 * (1 - k); fl.material.opacity = 0.6 * (1 - k); return true; });
+  particles.burst(x, z, 30, 7, { size: 0.3, c0: [0.8, 0.5, 1, 1], c1: [0.4, 0.1, 0.7, 0] }); hooks.shake(0.35);
+  for (let i = 0; i < 14; i++) smoke.emit({ x: x + rand2(-radius, radius) * 0.7, z: z + rand2(-radius, radius) * 0.7, y: 0.2, vx: rand2(-1, 1), vz: rand2(-1, 1), vy: rand2(0.5, 1.5), life: 0.9, s0: 0.5, s1: 1.6, c0: [0.35, 0.3, 0.38, 0.7], c1: [0.2, 0.18, 0.22, 0] });
+};
+ctx.fx = []; const rand2 = (a, b) => a + Math.random() * (b - a);
 ctx.enemies = ARENAS.training.enemies.map((e) => spawnEnemy(ctx, e));
-const hero = new Hero(ctx, ARENAS.training.spawn);
+const hero = new Hero(ctx, ARENAS.training.spawn); ctx.hero = hero;
+
+// Gọi Sói Chúa (phím B hoặc nút trên màn hình)
+function callBoss() {
+  if (ctx.enemies.some((e) => e.boss && (e.alive || e.state === 'dead'))) { UI.toast(T.bossHere, 1500); return; }
+  const m = new Monster(ctx, 'wolfKing', 0, -arena.hd + 3.5); m.spawnK = 0; ctx.enemies.push(m); UI.toast(T.bossCalled, 2000);
+  particles.burst(m.x, m.z, 50, 8, { size: 0.35, life: 1, c0: [0.8, 0.4, 1, 1], c1: [0.4, 0.1, 0.7, 0] }); hooks.shake(0.3);
+}
+UI.onBoss = callBoss;
 
 UI.onSkill = (i, aim) => { if (!hero.useSkill(i, aim)) UI.flashSkill(i); };
 UI.onAim = (i, dir) => hero.setAim(i, dir);
@@ -116,7 +135,9 @@ function loop(now) {
     if (state.hitstop > 0) { state.hitstop -= dt; dt *= 0.08; }
     hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
     for (const e of ctx.enemies) e.update(dt);
-    particles.update(dt);
+    for (let i = ctx.enemies.length - 1; i >= 0; i--) if (ctx.enemies[i].remove) { ctx.enemies[i].dispose(); ctx.enemies.splice(i, 1); }
+    shots.update(dt); for (let i = ctx.fx.length - 1; i >= 0; i--) if (!ctx.fx[i](dt)) ctx.fx.splice(i, 1);
+    particles.update(dt); smoke.update(dt);
     state.shake *= Math.pow(0.0005, dt); if (state.shake < 0.002) state.shake = 0;
     state.flash *= Math.pow(0.02, dt);
     placeCamera(dt, false);

@@ -42,3 +42,8 @@ Cảm ứng: **chạm** nút chiêu = tự nhắm địch gần nhất; **giữ 
 
 `main.js` vòng lặp/camera · `hero.js` Trung và 4 kỹ năng · `hero3d.js` mô hình 3D có xương và hoạt ảnh của Trung · `enemy.js` kẻ địch · `arena.js` nền và va chạm · `memory.js` trạng thái ký ức ·
 `ui.js` giao diện · `visuals.js` hình khối/hiệu ứng (chỗ duy nhất cần sửa khi thay bằng ảnh) · `particles.js` hạt sáng vàng.
+
+## Quái 3D (sân tập)
+- Sói Bóng (60 máu, vồ 10), Dơi Bóng (40 máu, bắn cầu tối 8), Gấu Giáp Đêm (150 máu, đập đất 25): `js/monster3d.js` (mô hình) và `js/data/enemies.js` (chỉ số).
+- Sói Chúa (boss, 600 máu, đánh 20): bấm **B** hoặc nút "Gọi Sói Chúa".
+- Quái bị hạ sẽ tan thành khói; Trung gục thì hồi sinh tại điểm xuất phát.

@@ -35,6 +35,9 @@ body.playing #hud { display: flex; }
 #btn-memory { position: fixed; top: calc(var(--safe-t) + 6px); right: calc(var(--safe-r) + 8px); display: none; padding: 4px 12px; z-index: 6; font-weight: bold; font-size: clamp(11px, 3.4vh, 14px);
   background: rgba(14, 12, 10, 0.75); color: #f1e6c4; border: 2px solid rgba(241, 230, 196, 0.85); cursor: pointer; }
 body.playing #btn-memory { display: block; }
+#btn-boss { position: fixed; top: calc(var(--safe-t) + 6px); right: calc(var(--safe-r) + 84px); display: none; padding: 4px 10px; z-index: 6; font-weight: bold; font-size: clamp(10px, 3.2vh, 13px); background: rgba(60, 20, 90, 0.8); color: #f1e6c4; border: 2px solid rgba(190, 130, 255, 0.85); cursor: pointer; }
+body.playing #btn-boss { display: block; }
+.hpbar.boss { width: 120px; height: 11px; } .hpbar.boss i { background: linear-gradient(#c07aff, #6a2aa8); } .hpbar b { position: absolute; left: 0; right: 0; bottom: 100%; text-align: center; font: bold 12px var(--font); color: #f1e6c4; text-shadow: 0 1px 0 #000, 1px 0 0 #000; white-space: nowrap; }
 #toast { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translate(-50%, -140%); padding: 4px 12px; background: var(--panel); border: 2px solid var(--edge);
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); font-weight: bold; font-size: clamp(11px, 3.4vh, 15px); text-align: center; pointer-events: none; opacity: 0;
   transition: transform 0.25s, opacity 0.25s; z-index: 7; max-width: 46vw; }

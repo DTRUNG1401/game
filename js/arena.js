@@ -28,19 +28,36 @@ export class Arena {
     wall(hw * 2 + 2, 2.6, 1, 0, 1.3, -hd - 0.5);     // tường sau cao
     wall(1, 1.0, hd * 2, -hw - 0.5, 0.5, 0); wall(1, 1.0, hd * 2, hw + 0.5, 0.5, 0);
     wall(hw * 2 + 2, 0.7, 1, 0, 0.35, hd + 0.5);
-    // Đuốc ở bốn góc: cột đá + lửa phát sáng (hai góc sau có đèn thật)
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const px = sx * (hw - 0.5), pz = sz * (hd - 0.5);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.1, 8), capMat); post.position.set(px, 0.55, pz); post.castShadow = true; scene.add(post);
-      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc860 })); fl.position.set(px, 1.2, pz); scene.add(fl);
-      const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: V.glowTex(), color: 0xffb347, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })); g.scale.setScalar(3); g.position.set(px, 1.2, pz); scene.add(g);
-      if (sz < 0) { const l = new THREE.PointLight(0xffa850, 14, 14, 1.6); l.position.set(px, 1.6, pz); scene.add(l); }
+    // Cột đèn lồng 3D phát sáng
+    const iron = new THREE.MeshLambertMaterial({ color: 0x2a2630 });
+    for (const L of def.lanterns || []) {
+      const g = new THREE.Group(); g.position.set(L.x, 0, L.z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 2.6, 8), iron); pole.position.y = 1.3;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.25, 8), capMat); base.position.y = 0.12;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.06), iron); arm.position.set(0.28, 2.55, 0);
+      const cage = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.34), new THREE.MeshBasicMaterial({ color: 0xffc860 })); cage.position.set(0.56, 2.28, 0);
+      const bars = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.4), new THREE.MeshBasicMaterial({ color: 0x2a2630, wireframe: true })); bars.position.copy(cage.position);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.2, 4), iron); roof.position.set(0.56, 2.62, 0); roof.rotation.y = Math.PI / 4;
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: V.glowTex(), color: 0xffb347, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75 })); halo.scale.setScalar(3.4); halo.position.copy(cage.position);
+      for (const m of [pole, base, arm, roof]) m.castShadow = true;
+      g.add(pole, base, arm, cage, bars, roof, halo); scene.add(g);
+      if (L.light) { const l = new THREE.PointLight(0xffa850, 16, 15, 1.5); l.position.set(L.x + 0.56, 2.2, L.z); scene.add(l); }
+      this.solids.push({ x: L.x, z: L.z, r: 0.35 });
     }
+    // Tảng đá low-poly
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0x5a5f73, flatShading: true });
+    (def.rocks || []).forEach((R, i) => {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(R.s, 0), rockMat);
+      m.scale.set(1.15, 0.75, 1); m.position.set(R.x, R.s * 0.55, R.z); m.rotation.set(i, i * 1.7, 0); m.castShadow = m.receiveShadow = true; scene.add(m);
+      const ol = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: 0x1a1220, side: THREE.BackSide })); ol.scale.setScalar(1.06); m.add(ol);
+      this.solids.push({ x: R.x, z: R.z, r: R.s * 0.95 });
+    });
   }
+
   // Có chạm tường hay vật cản không (hình tròn tâm x,z bán kính r)
-  blocked(x, z, r, ghost = false) {
+  blocked(x, z, r, ghost = false, ignore = null) {
     if (x < -this.hw + r || x > this.hw - r || z < -this.hd + r || z > this.hd - r) return true;
-    if (!ghost) for (const s of this.solids) if (s.r > 0 && Math.hypot(x - s.x, z - s.z) < r + s.r) return true;
+    if (!ghost) for (const s of this.solids) if (s !== ignore && s.r > 0 && Math.hypot(x - s.x, z - s.z) < r + s.r) return true;
     return false;
   }
   clamp(p, m = 0) { p.x = Math.max(-this.hw + m, Math.min(this.hw - m, p.x)); p.z = Math.max(-this.hd + m, Math.min(this.hd - m, p.z)); return p; }

@@ -44,8 +44,8 @@ export const SKILLS = [
 ];
 
 // Sân tập: năng lượng tự hồi (ngoài sân tập chỉ cột đèn lồng mới hồi).
-export const TRAINING = { enabled: true, energyRegen: 12 };
+export const TRAINING = { enabled: true, energyRegen: 12, hpRegen: 5 };
 
 // Camera phối cảnh kiểu Liên Quân: chếch từ trên xuống, góc cố định, không xoay, bám theo Trung.
 // pitchDeg: góc nghiêng so với mặt ngang · fov: góc mở (độ) · distance: khoảng cách tới điểm nhìn
-export const CAMERA = { pitchDeg: 50, fov: 16, distance: 33 };
+export const CAMERA = { pitchDeg: 50, fov: 35, distance: 18 };

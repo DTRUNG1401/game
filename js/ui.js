@@ -8,7 +8,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 if (isTouch) document.body.classList.add('touch');
 
 export const UI = {
-  isTouch, started: false, modal: false, stick: { x: 0, y: 0 }, keys: new Set(), onSkill: null, onAim: null, onStart: null, onJournal: null,
+  isTouch, started: false, modal: false, stick: { x: 0, y: 0 }, keys: new Set(), onSkill: null, onAim: null, onBoss: null, onStart: null, onJournal: null,
   // Bàn phím: 8 hướng. Cần ảo: mọi hướng (độ dài vector = tốc độ 0..1)
   move() {
     if (this.modal) return { x: 0, z: 0 };
@@ -147,6 +147,8 @@ UI.openJournal = (o) => {
   $('mj-reset').onclick = () => { o.onReset(); closeJournal(); UI.openJournal(o); };
   $('mj-close').onclick = closeJournal;
 };
+$('btn-boss').textContent = T.bossButton;
+$('btn-boss').addEventListener('click', () => { if (UI.started && !UI.modal && UI.onBoss) UI.onBoss(); });
 $('btn-memory').addEventListener('click', () => { if (UI.started && !UI.modal && UI.onJournal) UI.onJournal(); });
 
 // ---- Bàn phím
@@ -156,6 +158,7 @@ addEventListener('keydown', (e) => {
   if (UI.modal) { if (choiceKeys) choiceKeys(e.code); else if (e.code === 'Escape' || e.code === 'KeyM') closeJournal(); return; }
   UI.keys.add(e.code);
   if (!e.repeat && e.code in KEYMAP && UI.started && UI.onSkill) UI.onSkill(KEYMAP[e.code], { mode: 'key' });
+  if (!e.repeat && e.code === 'KeyB' && UI.started && UI.onBoss) UI.onBoss();
   if (!e.repeat && e.code === 'KeyM' && UI.started && UI.onJournal) UI.onJournal();
 });
 addEventListener('keyup', (e) => UI.keys.delete(e.code));
