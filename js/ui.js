@@ -99,3 +99,12 @@ $('btn-start').addEventListener('click', () => {
   if (UI.onStart) UI.onStart();
 });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Thanh máu trong khung nhân vật
+let lastHp = -1;
+UI.setHp = (hp, max) => {
+  const v = Math.ceil(hp); if (v === lastHp) return; lastHp = v;
+  const f = $('hp-fill'), t = $('hp-text'); if (!f) return;
+  f.style.width = Math.max(0, (hp / max) * 100) + '%'; t.textContent = v + '/' + max;
+  f.parentNode.classList.toggle('low', hp / max < 0.3);
+};

@@ -177,7 +177,7 @@ export class World {
     this.colliders = [];        // vòng tròn chặn đường {x, z, r}
     this.tintables = [];        // sprite chịu ánh lửa trại
     this.sway = [];             // cây đung đưa nhẹ
-    this.time = 0;
+    this.time = 0; this.fireX = FIRE.x; this.fireZ = FIRE.z;
     this.build();
   }
 

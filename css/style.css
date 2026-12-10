@@ -102,3 +102,10 @@ body.touch #skill-list kbd { display: none; }
 @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { body.touch #rotate { display: flex; } }
 #boot-error { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; background: #14181f; color: #f4ecd0; z-index: 60; font-size: 16px; }
+
+.hp { position: relative; margin-top: 3px; width: clamp(90px, 22vh, 130px); height: clamp(9px, 2.8vh, 12px); background: rgba(20, 8, 8, 0.85); border: 1px solid #1a1220; }
+.hp i { display: block; height: 100%; width: 100%; background: linear-gradient(#ff8a6a, #d8402e); transition: width 0.15s; }
+.hp.low i { background: linear-gradient(#ffd0a0, #ff3a2a); animation: hpLow 0.6s infinite alternate; }
+.hp em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 0.72em; font-weight: 700; text-shadow: 0 1px 2px #000; }
+@keyframes hpLow { to { filter: brightness(1.5); } }
+.dmg.hurt { color: #ff5a4a; }

@@ -39,9 +39,11 @@ const hero = new Hero(scene, world, {
   hitstop: (t) => { state.hitstop = Math.max(state.hitstop, t); },
   flash: (v) => { state.flash = Math.max(state.flash, v); },
   project,
-  damageNumber: (x, y, z, dmg, crit) => {
+  onDeath: () => UI.toast('Aric gục ngã... đang hồi sinh bên đống lửa', 2400),
+  onRespawn: () => UI.toast('Hồi sinh!', 1200),
+  damageNumber: (x, y, z, dmg, crit, hurt) => {
     const p = project(x, y, z), el = document.createElement('div');
-    el.className = 'dmg' + (crit ? ' crit' : ''); el.textContent = dmg;
+    el.className = 'dmg' + (crit ? ' crit' : '') + (hurt ? ' hurt' : ''); el.textContent = dmg;
     el.style.left = p.x + (Math.random() - 0.5) * 24 + 'px'; el.style.top = p.y + 'px';
     fxLayer.appendChild(el); el.addEventListener('animationend', () => el.remove());
   },
@@ -93,6 +95,7 @@ function loop(now) {
   post.u.focusY.value += ((tmp.y * 0.5 + 0.5) - post.u.focusY.value) * 0.5;
   post.u.flash.value = state.flash;
   post.u.time.value = now / 1000;
+  UI.setHp(hero.hp, hero.maxHp);
   for (let i = 0; i < 4; i++) UI.setCd(i, hero.cd[i], SKILLS[i].cd);
   post.render(scene, camera);
   frames++; fpsT += dt;

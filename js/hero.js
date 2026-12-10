@@ -63,6 +63,7 @@ export class Hero {
     this.footRing = this.flat(this.t.ring, 1.5, 0xff9a40, 0.4, 0.06); scene.add(this.footRing);
     this.auraLight = new THREE.PointLight(0xff8a3a, 1.2, 6, 1.5); scene.add(this.auraLight);
     this.energy = 0.35; this.emberT = 0;
+    this.maxHp = 100; this.hp = 100; this.invuln = 0; this.sinceHit = 99; this.dead = false; this.deadT = 0;
     this.setFrame(1, 0);
   }
 
@@ -88,6 +89,22 @@ export class Hero {
       best = { x: dx / dist, z: dz / dist }; bestD = dist;
     }
     return best || { x: this.face.x, z: this.face.z };
+  }
+  // Nhận sát thương (từ quái, bẫy...). dx,dz: hướng đòn đánh để bị đẩy lùi
+  damage(n, dx = 0, dz = 0) {
+    if (this.dead || this.invuln > 0) return false;
+    this.hp = Math.max(0, this.hp - n); this.invuln = 0.8; this.sinceHit = 0;
+    const l = Math.hypot(dx, dz) || 1; this.tryMove((dx / l) * 0.5, (dz / l) * 0.5);
+    this.hooks.shake(0.12); this.hooks.hitstop(0.05);
+    this.hooks.damageNumber(this.pos.x, this.pos.y + 1.9, this.pos.z, n, false, true);
+    this.burst(this.pos.x, 1.0, this.pos.z, 12, [1, 0.3, 0.2, 1], [0.6, 0.05, 0.05, 0], 3.5);
+    if (this.hp <= 0) { this.dead = true; this.deadT = 2.4; this.dashState = null; this.ultState = null; this.hooks.onDeath && this.hooks.onDeath(); }
+    return true;
+  }
+  heal(n) { if (!this.dead) this.hp = Math.min(this.maxHp, this.hp + n); }
+  respawn() {
+    this.dead = false; this.hp = this.maxHp; this.invuln = 1.5; this.pos.set(0.5, 0, 6.5); this.lock = 0; this.mesh.rotation.z = 0;
+    this.hooks.onRespawn && this.hooks.onRespawn();
   }
   setPose(p, t) { this.pose = p; this.poseT = t; this.poseDur = Math.max(t, 0.001); }
   face2(a) { this.face = { x: a.x, z: a.z }; if (Math.abs(a.x) > 0.15) this.flip = a.x < 0 ? -1 : 1; }
@@ -117,7 +134,7 @@ export class Hero {
 
   // ------------------------------------------------------------------ Kỹ năng
   useSkill(i, ui) {
-    if (this.cd[i] > 0 || this.lock > 0 || this.ultState) return false;
+    if (this.dead || this.cd[i] > 0 || this.lock > 0 || this.ultState) return false;
     [this.slash, this.fireball, this.dashSkill, this.ultimate][i].call(this, ui);
     this.cd[i] = SKILLS[i].cd;
     return true;
@@ -319,7 +336,7 @@ export class Hero {
     // Di chuyển
     this.moving = false;
     if (this.dashState) this.updateDash(dt);
-    else if (this.lock <= 0) {
+    else if (this.lock <= 0 && !this.dead) {
       const m = ui.move(), mag = Math.min(1, Math.hypot(m.x, m.z));
       if (mag > 0.12) {
         const l = Math.hypot(m.x, m.z), dx = m.x / l, dz = m.z / l, sp = SPEED * mag;
@@ -346,6 +363,17 @@ export class Hero {
     const bob = !this.poseT && this.moving ? 0 : (pose === 'idle' ? Math.sin(performance.now() / 420) * 0.012 : 0);
     this.mesh.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.shadow.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z + 0.05);
+
+    // Máu: nháy khi bị đánh, hồi gần lửa trại / sau một lúc không bị đánh, ngã khi hết máu
+    this.invuln = Math.max(0, this.invuln - dt); this.sinceHit += dt;
+    if (!this.dead) {
+      const nearFire = Math.hypot(this.pos.x - this.world.fireX, this.pos.z - this.world.fireZ) < 3.4;
+      if (nearFire) this.heal(12 * dt); else if (this.sinceHit > 4) this.heal(2 * dt);
+      this.mesh.visible = !(this.invuln > 0 && Math.floor(this.invuln * 14) % 2);
+    } else {
+      this.mesh.visible = true; this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, -this.flip * 1.45, Math.min(1, dt * 8));
+      this.deadT -= dt; if (this.deadT <= 0) this.respawn();
+    }
 
     // Năng lượng lửa quanh nhân vật (mạnh hơn khi dùng chiêu / chạy / lướt)
     const wantE = this.ultState ? 1 : this.dashState ? 0.85 : this.poseT > 0 ? 0.8 : this.moving ? 0.5 : 0.32;
