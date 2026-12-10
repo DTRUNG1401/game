@@ -511,7 +511,7 @@ export class World {
 
   place(tex, w, h, x, z, { r = 0, dy = 0, shadow = 1.2, flip = 1, vivid = false } = {}) {
     const s = this.sprite(tex, w, h);
-    if (vivid) { s.material.color.set('#ffffff'); this.tintables = this.tintables.filter((t) => t.mesh !== s); }
+    if (vivid) { s.material.fog = false; s.material.color.set('#ffffff'); this.tintables = this.tintables.filter((t) => t.mesh !== s); }
     s.position.set(x, groundY(x, z) + dy, z); s.scale.x = flip; this.scene.add(s);
     if (shadow) this.blobShadow(x, z + 0.1, shadow);
     if (r) this.circle(x, z, r);
