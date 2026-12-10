@@ -13,6 +13,8 @@ const SPECIES = {
   deer:   { w: 2.5, h: 2.05, foot: 2, r: 0.45, walk: 0.9, run: 4.6, fear: 5.2, look: 8, hop: false, eat: 'graze', rate: 1 },
   rabbit: { w: 1.25, h: 1.05, foot: 2, r: 0.2, walk: 1.5, run: 5.2, fear: 3.8, look: 6, hop: true, eat: 'eat', rate: 1.2 },
   bird:   { w: 0.9, h: 0.8, foot: 1, r: 0.1, walk: 0.5, run: 0, fear: 3.2, look: 4, hop: false, eat: 'peck', rate: 1.5, fly: true },
+  fox:    { w: 2.3, h: 1.5, foot: 2, r: 0.35, walk: 1.2, run: 5.0, fear: 5, look: 7, hop: false, eat: 'sniff', rate: 1 },
+  squirrel: { w: 1.25, h: 1.25, foot: 2, r: 0.15, walk: 1.7, run: 5.4, fear: 4, look: 5, hop: false, eat: 'eat', rate: 1.3 },
   frog:   { w: 0.72, h: 0.55, foot: 1, r: 0.1, walk: 1.0, run: 2.8, fear: 1.9, look: 3, hop: true, eat: 'croak', rate: 1 },
 };
 
@@ -90,9 +92,10 @@ class Animal {
         const e = sp.eat;
         if (e === 'graze') fr = Math.floor(this.animT * 2.4) % 2 ? 'graze2' : 'graze';
         else if (e === 'eat') fr = Math.floor(this.animT * 5) % 2 ? 'eat1' : 'eat0';
+        else if (e === 'sniff') fr = Math.floor(this.animT * 1.1) % 3 === 0 ? 'sit' : (Math.floor(this.animT * 3) % 2 ? 'sniff' : 'stand');
         else if (e === 'peck') fr = Math.sin(this.animT * 9) > 0.1 ? 'peck' : 'stand';
         else fr = Math.floor(this.animT * 1.6) % 3 === 0 ? 'croak' : 'sit';
-        if (e !== 'croak' && Math.random() < dt * 3) this.sys.bits.emit({ x: this.pos.x + this.flip * this.sp.w * 0.3, y: 0.08, z: this.pos.z + 0.05, vx: rnd(-0.3, 0.3), vy: rnd(0.5, 1.1), vz: 0, life: 0.5, s0: 0.06, s1: 0.02, c0: [0.5, 0.78, 0.25, 1], c1: [0.4, 0.65, 0.2, 0], g: 3 });
+        if (e !== 'croak' && e !== 'sniff' && Math.random() < dt * 3) this.sys.bits.emit({ x: this.pos.x + this.flip * this.sp.w * 0.3, y: 0.08, z: this.pos.z + 0.05, vx: rnd(-0.3, 0.3), vy: rnd(0.5, 1.1), vz: 0, life: 0.5, s0: 0.06, s1: 0.02, c0: [0.5, 0.78, 0.25, 1], c1: [0.4, 0.65, 0.2, 0], g: 3 });
         if (d < sp.look && Math.random() < dt * 0.6) { this.state = 'idle'; this.t = rnd(0.6, 1.4); }
         else if (this.t <= 0) { this.state = 'idle'; this.t = rnd(0.5, 2); }
         break;
@@ -148,6 +151,58 @@ class Animal {
   }
 }
 
+const SPLASH = [0.7, 0.9, 1, 0.9];
+class Fish {
+  constructor(sys, atlas, scale) {
+    this.sys = sys; this.s = scale; this.cols = atlas.cols;
+    const w = 1.1 * scale, h = 0.55 * scale;
+    this.flatTex = atlas.tex.clone(); this.flatTex.needsUpdate = true; this.flatTex.repeat.set(1 / 4, 1);
+    this.sideTex = atlas.tex.clone(); this.sideTex.needsUpdate = true; this.sideTex.repeat.set(1 / 4, 1); this.sideTex.offset.set(3 / 4, 0);
+    const g = new THREE.PlaneGeometry(w, h); g.rotateX(-Math.PI / 2);
+    this.flat = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.flatTex, alphaTest: 0.4, transparent: true, opacity: 0.78, depthWrite: false, color: new THREE.Color(0.8, 0.95, 0.9), side: THREE.DoubleSide }));
+    this.flat.renderOrder = 2; sys.scene.add(this.flat);
+    const g2 = new THREE.PlaneGeometry(w * 0.95, h * 1.2); g2.translate(0, h * 0.6, 0);
+    this.side = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ map: this.sideTex, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN.clone() }));
+    this.side.rotation.x = TILT; this.side.visible = false; sys.scene.add(this.side);
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.78;
+    this.x = POND.cx + Math.cos(a) * POND.rx * r; this.z = POND.cz + Math.sin(a) * POND.rz * r;
+    this.ang = Math.random() * Math.PI * 2; this.turn = 0; this.turnT = 0; this.speed = rnd(0.5, 0.9); this.t = rnd(0, 9);
+    this.jumpIn = rnd(3, 10); this.jump = 0; this.panic = 0; this.rippleT = rnd(0, 2);
+  }
+  scare() { this.panic = 2; }
+  update(dt) {
+    this.t += dt; this.turnT -= dt; this.panic = Math.max(0, this.panic - dt);
+    const sys = this.sys, WY = -0.19;
+    if (this.jump > 0) {
+      this.jump += dt; const u = this.jump / 0.85;
+      if (u >= 1) { this.jump = 0; this.side.visible = false; this.flat.visible = true; sys.ripple(this.x, this.z, 1.5); sys.splash(this.x, this.z); this.jumpIn = rnd(5, 13); }
+      else {
+        const hgt = Math.sin(u * Math.PI) * 0.95, dir = Math.cos(this.ang) >= 0 ? 1 : -1;
+        this.x += Math.cos(this.ang) * 1.3 * dt; this.z += Math.sin(this.ang) * 1.3 * dt * 0.6;
+        this.side.position.set(this.x, WY + hgt, this.z); this.side.scale.x = dir;
+        this.side.rotation.z = -dir * (0.9 - 1.8 * u) * 0.9;
+        return;
+      }
+    }
+    // bơi: đổi hướng từ từ, quay vào giữa ao khi gần bờ
+    if (this.turnT <= 0) { this.turn = rnd(-1.2, 1.2); this.turnT = rnd(0.8, 2.5); }
+    const qx = (this.x - POND.cx) / (POND.rx * 0.86), qz = (this.z - POND.cz) / (POND.rz * 0.8), e = Math.hypot(qx, qz);
+    let ang = this.ang + this.turn * dt;
+    if (e > 1) { const want = Math.atan2(-(this.z - POND.cz), -(this.x - POND.cx)); let d = want - ang; d = Math.atan2(Math.sin(d), Math.cos(d)); ang += d * Math.min(1, dt * 3); }
+    this.ang = ang;
+    const v = this.speed * (this.panic > 0 ? 3 : 1);
+    this.x += Math.cos(ang) * v * dt; this.z += Math.sin(ang) * v * dt;
+    const k = Math.floor(this.t * (this.panic > 0 ? 14 : 6)) % 4; // 0,1,2,1
+    this.flatTex.offset.set([0, 1, 2, 1][k] / 4, 0);
+    this.flat.position.set(this.x, WY, this.z); this.flat.rotation.y = Math.atan2(-Math.sin(ang), Math.cos(ang));
+    this.rippleT -= dt; if (this.rippleT <= 0) { this.rippleT = rnd(1.5, 3.5); sys.ripple(this.x, this.z, 0.6); }
+    this.jumpIn -= dt;
+    if (this.jumpIn <= 0 && this.panic <= 0) { // nhảy lên khỏi mặt nước
+      this.jump = 0.001; this.flat.visible = false; this.side.visible = true; sys.ripple(this.x, this.z, 1.3); sys.splash(this.x, this.z);
+    }
+  }
+}
+
 export class Animals {
   constructor(scene, world) {
     this.scene = scene; this.world = world; this.list = [];
@@ -169,9 +224,33 @@ export class Animals {
       const a = Math.acos(THREE.MathUtils.clamp(x / (POND.rx + 0.8), -1, 1));
       add('frog', frog, POND.cx + Math.cos(a) * (POND.rx + 0.8), POND.cz + Math.sin(a) * (POND.rz + 0.8));
     });
+    // cáo, sóc
+    const fox = A.makeFoxAtlas(), sq = A.makeSquirrelAtlas();
+    add('fox', fox, -6.2, 9.0, 1); add('fox', fox, 10.6, -4.6, 0.95);
+    [[11.6, 0.6], [-9.0, 7.8], [8.6, 8.6], [-11.4, -2.4]].forEach(([x, z]) => add('squirrel', sq, x, z, 0.9));
+    // cá trong ao
+    this.fish = []; this.ripples = [];
+    this.rippleTex = A.makeRing();
+    const koi = A.makeFishAtlas('koi'), blue = A.makeFishAtlas('blue');
+    for (let i = 0; i < 8; i++) this.fish.push(new Fish(this, i % 4 === 3 ? blue : koi, rnd(0.8, 1.15)));
     // đặt lại về chỗ trống
     for (const a of this.list) { if (!a.free(a.pos.x, a.pos.z) && a.kind !== 'bird') a.pickTarget() && (a.pos.x = a.target.x, a.pos.z = a.target.z); }
   }
-  scare(x, z, r) { for (const a of this.list) if (Math.hypot(a.pos.x - x, a.pos.z - z) < r) a.scare(x, z); }
-  update(dt, hero) { for (const a of this.list) a.update(dt, hero); this.bits.update(dt); }
+  ripple(x, z, size = 1) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.rippleTex, transparent: true, depthWrite: false, opacity: 0.55, color: 0xd8f4ee }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, -0.17, z); m.renderOrder = 3; this.scene.add(m);
+    this.ripples.push({ m, t: 0, size });
+  }
+  splash(x, z) { for (let i = 0; i < 9; i++) this.bits.emit({ x, y: -0.1, z, vx: rnd(-0.9, 0.9), vy: rnd(1.4, 2.6), vz: rnd(-0.5, 0.5), life: rnd(0.4, 0.7), s0: 0.07, s1: 0.03, c0: [0.85, 0.97, 1, 1], c1: [0.7, 0.9, 1, 0], g: 7 }); }
+  scare(x, z, r) { for (const f of this.fish) if (Math.hypot(f.x - x, f.z - z) < r + 1) f.scare(); for (const a of this.list) if (Math.hypot(a.pos.x - x, a.pos.z - z) < r) a.scare(x, z); }
+  update(dt, hero) {
+    for (const a of this.list) a.update(dt, hero);
+    for (const f of this.fish) f.update(dt);
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i]; r.t += dt; const k = r.t / 1.1;
+      if (k >= 1) { this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); this.ripples.splice(i, 1); continue; }
+      r.m.scale.setScalar(0.25 + r.size * k); r.m.material.opacity = 0.55 * (1 - k);
+    }
+    this.bits.update(dt);
+  }
 }

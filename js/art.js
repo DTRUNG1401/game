@@ -850,3 +850,92 @@ export function makeFrogAtlas() {
     if (pose === 'croak') { R(c, 9, 5, 4, 4, '#f4e07a'); R(c, 10, 6, 2, 2, '#fff2a0'); }
   });
 }
+
+export const FOX_FRAMES = ['stand', 'walk0', 'walk1', 'run0', 'run1', 'sniff', 'sit', 'alert'];
+export function makeFoxAtlas() {
+  const c1 = '#e0762a', c2 = '#a8481a', c3 = '#f2a458', wh = '#fff0dc', sock = '#3a2218';
+  return animalAtlas(FOX_FRAMES, 46, 30, (c, pose) => {
+    const gnd = 28, run = pose.startsWith('run'), sit = pose === 'sit';
+    const legs = {
+      stand: [[14, 0, 0], [17, 0, 0], [30, 0, 0], [33, 0, 0]], alert: [[14, 0, 0], [17, 0, 0], [30, 0, 0], [33, 0, 0]], sniff: [[14, 0, 0], [17, 0, 0], [31, 1, 0], [34, 0, 0]],
+      walk0: [[14, -2, 0], [17, 2, 2], [30, 2, 0], [33, -2, 2]], walk1: [[14, 2, 2], [17, -2, 0], [30, -2, 2], [33, 2, 0]],
+      run0: [[12, -5, 0], [15, -3, 2], [32, 5, 0], [35, 3, 2]], run1: [[14, 3, 3], [17, 5, 1], [31, -3, 3], [34, -5, 1]], sit: [[10, 0, 0], [13, 0, 0], [33, 0, 0], [35, 0, 0]],
+    }[pose];
+    const by = run ? 2 : 0;
+    // đuôi to, chóp trắng
+    const ty = run ? 11 : sit ? 18 : 12;
+    if (run) { R(c, 0, ty, 12, 6, c1); R(c, 0, ty + 4, 12, 2, c2); R(c, 0, ty, 3, 6, wh); }
+    else if (sit) { R(c, 1, 18, 11, 8, c1); R(c, 1, 22, 11, 3, c2); R(c, 1, 22, 3, 4, wh); R(c, 3, 16, 5, 3, c1); }
+    else { R(c, 1, 8, 12, 8, c1); R(c, 2, 6, 8, 4, c1); R(c, 1, 12, 12, 4, c2); R(c, 1, 8, 3, 5, wh); R(c, 3, 6, 3, 2, c3); }
+    const leg = (lx, off, lift, far) => {
+      const top = 20 + by, bot = gnd - lift;
+      for (let y = top; y < bot; y++) { const o = Math.round((off * (y - top)) / (bot - top)); R(c, lx + o, y, 2, 1, y > bot - 4 ? sock : (far ? c2 : c1)); }
+    };
+    if (sit) {
+      R(c, 10, 15, 12, 12, c1); R(c, 10, 19, 12, 8, c2); R(c, 12, 22, 9, 5, c1);       // mông ngồi
+      R(c, 24, 14, 9, 13, c1); R(c, 25, 18, 7, 9, wh);                                  // ngực trắng
+      R(c, 31, 25, 2, 3, sock); R(c, 34, 25, 2, 3, sock);
+      R(c, 31, 6, 9, 8, c1); R(c, 38, 9, 5, 3, c3); R(c, 43, 9, 1, 2, sock); R(c, 33, 3, 2, 4, c1); R(c, 37, 3, 2, 4, c1); R(c, 33, 3, 2, 2, sock); R(c, 37, 3, 2, 2, sock); P(c, 36, 8, '#fff'); P(c, 37, 8, '#1a1018'); R(c, 33, 12, 6, 2, wh);
+      return;
+    }
+    leg(legs[0][0], legs[0][1], legs[0][2], true); leg(legs[2][0], legs[2][1], legs[2][2], true);
+    R(c, 11, 13 + by, 25, 9, c1); R(c, 11, 13 + by, 25, 3, c2); R(c, 13, 20 + by, 21, 3, wh); R(c, 33, 15 + by, 4, 7, wh);
+    leg(legs[1][0], legs[1][1], legs[1][2], false); leg(legs[3][0], legs[3][1], legs[3][2], false);
+    const head = (hx, hy, down) => {
+      R(c, hx, hy, 8, 7, c1); R(c, hx, hy, 8, 2, c2); R(c, hx + 1, hy + 5, 6, 2, wh);
+      if (!down) { R(c, hx + 7, hy + 2, 5, 3, c3); R(c, hx + 11, hy + 2, 2, 2, sock); } else { R(c, hx + 6, hy + 3, 4, 4, c3); R(c, hx + 9, hy + 5, 2, 2, sock); }
+      R(c, hx + 1, hy - 4, 2, 5, c1); R(c, hx + 4, hy - 4, 2, 5, c1); R(c, hx + 1, hy - 4, 2, 2, sock); R(c, hx + 4, hy - 4, 2, 2, sock);
+      P(c, hx + 5, hy + 2, '#fff'); P(c, hx + 6, hy + 2, '#1a1018');
+    };
+    if (pose === 'sniff') { line(c, 35, 16, 38, 22, c1, 5); head(36, 19, true); }
+    else if (pose === 'alert') { line(c, 35, 15, 37, 10, c1, 5); R(c, 33, 12, 5, 4, wh); head(35, 4, false); }
+    else if (run) { line(c, 36, 16, 39, 12, c1, 5); head(37, 7, false); }
+    else { line(c, 35, 15, 37, 11, c1, 5); R(c, 34, 14, 4, 4, wh); head(36, 6, false); }
+  });
+}
+
+export const SQUIRREL_FRAMES = ['sit', 'eat0', 'eat1', 'alert', 'walk0', 'walk1', 'run0', 'run1'];
+export function makeSquirrelAtlas() {
+  const f = '#b4602c', fd = '#86401a', fl = '#e8b078', belly = '#f2dcb8';
+  return animalAtlas(SQUIRREL_FRAMES, 26, 26, (c, pose) => {
+    const run = pose.startsWith('run'), walk = pose.startsWith('walk');
+    if (run || walk) {
+      const st = run ? 3 : 1, a = pose.endsWith('1') ? 1 : 0;
+      R(c, 4 - st + 1, run ? 5 : 3, 6, run ? 9 : 11, fl); R(c, 3 - st, run ? 7 : 5, 5, 8, f); R(c, 1 - st + 1, run ? 9 : 7, 4, 5, fd);   // đuôi
+      R(c, 7, 13, 12, 6, f); R(c, 8, 17, 10, 2, belly); R(c, 7, 13, 12, 2, fd);
+      R(c, 18, 10, 6, 6, f); R(c, 23, 12, 2, 2, fl); P(c, 24, 12, '#1a1018'); P(c, 21, 11, '#1a1018'); R(c, 19, 8, 2, 3, f); R(c, 22, 8, 2, 3, f); P(c, 19, 8, '#3a1a0a');
+      R(c, 5 - a * 2, 19, 5, 2, fd); R(c, 17 + a * 2, 19, 5, 2, fd); R(c, 8 + a, 18, 3, 3, f);
+      return;
+    }
+    // ngồi thẳng, đuôi cong lên sau lưng
+    R(c, 2, 7, 6, 14, f); R(c, 1, 3, 6, 10, fl); R(c, 3, 1, 6, 6, f); R(c, 6, 0, 3, 3, fl); R(c, 1, 11, 3, 8, fd);
+    R(c, 7, 11, 9, 11, f); R(c, 12, 13, 4, 8, belly); R(c, 7, 11, 9, 2, fd); R(c, 6, 20, 9, 3, fd);
+    const hy = pose === 'alert' ? 2 : 5;
+    R(c, 12, hy, 7, 7, f); R(c, 18, hy + 3, 2, 2, fl); P(c, 19, hy + 3, '#1a1018'); P(c, 16, hy + 2, '#fff'); P(c, 17, hy + 2, '#1a1018');
+    R(c, 12, hy - 3, 2, 4, f); R(c, 16, hy - 3, 2, 4, f); P(c, 12, hy - 3, '#3a1a0a'); P(c, 16, hy - 3, '#3a1a0a');
+    if (pose.startsWith('eat')) {
+      const m = pose === 'eat1' ? 1 : 0;
+      R(c, 16, 13 + m, 4, 2, fd); R(c, 17, 11 + m, 4, 4, '#8a5a2a'); R(c, 17, 10 + m, 4, 2, '#5a3a1a'); P(c, 18, 14 + m, '#c89a5a');
+    } else { R(c, 15, 15, 4, 3, fd); }
+  });
+}
+
+export function makeFishAtlas(kind = 'koi') {
+  const body = kind === 'koi' ? '#ff8a2a' : '#7aa0b8', dark = kind === 'koi' ? '#d4561a' : '#4a6a82', pat = kind === 'koi' ? '#fff4e0' : '#a8c4d4';
+  const [c, x] = cv(24 * 4, 12);
+  // nhìn từ trên xuống, 3 nhịp vẫy đuôi (hướng sang phải)
+  for (let i = 0; i < 3; i++) {
+    const ox = i * 24, ty = [-1, 0, 1][i];
+    R(x, ox + 6, 3, 11, 6, body); R(x, ox + 5, 4, 13, 4, body); R(x, ox + 17, 4, 4, 4, body); R(x, ox + 21, 5, 1, 2, dark);
+    R(x, ox + 8, 3, 4, 3, pat); R(x, ox + 13, 5, 3, 4, pat);
+    R(x, ox + 10, 1, 4, 2, dark); R(x, ox + 10, 9, 4, 2, dark);
+    R(x, ox + 1, 4 + ty, 5, 4, dark); R(x, ox + 0, 3 + ty * 2, 2, 6 - ty * 2 + ty * 2, dark);
+    P(x, ox + 19, 4, '#111');
+  }
+  // nhìn nghiêng khi nhảy khỏi mặt nước
+  const ox = 72;
+  R(x, ox + 6, 3, 12, 6, body); R(x, ox + 5, 4, 14, 4, body); R(x, ox + 6, 7, 11, 2, pat);
+  R(x, ox + 1, 1, 5, 3, dark); R(x, ox + 1, 8, 5, 3, dark); R(x, ox + 3, 4, 3, 4, dark); R(x, ox + 10, 1, 4, 3, dark);
+  P(x, ox + 18, 4, '#111'); P(x, ox + 18, 3, '#fff');
+  return { tex: tex(c), cols: 4 };
+}
