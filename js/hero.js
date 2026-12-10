@@ -117,8 +117,8 @@ export class Hero {
   tryMove(dx, dz) {
     const w = this.world;
     const R = 0.32, ox = this.pos.x, oz = this.pos.z;
-    if (!w.blocked(ox + dx, oz, R, false)) this.pos.x += dx;
-    if (!w.blocked(this.pos.x, oz + dz, R, false)) this.pos.z += dz;
+    if (!w.blocked(ox + dx, oz, R, false) && w.climbOk(ox, oz, ox + dx, oz)) this.pos.x += dx;
+    if (!w.blocked(this.pos.x, oz + dz, R, false) && w.climbOk(this.pos.x, oz, this.pos.x, oz + dz)) this.pos.z += dz;
     w.pushOut(this.pos, R);
     // nếu đẩy ra lại rơi vào ao/biên thì quay về chỗ cũ
     if (w.blocked(this.pos.x, this.pos.z, R)) { this.pos.x = ox; this.pos.z = oz; }

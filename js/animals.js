@@ -45,9 +45,10 @@ class Animal {
   }
   step(dx, dz) { // thử đi, trượt theo trục; trả về true nếu đi được
     const nx = this.pos.x + dx, nz = this.pos.z + dz;
-    if (this.fly > 0.2 || this.free(nx, nz)) { this.pos.x = nx; this.pos.z = nz; return true; }
-    if (this.free(nx, this.pos.z)) { this.pos.x = nx; return true; }
-    if (this.free(this.pos.x, nz)) { this.pos.z = nz; return true; }
+    const w = this.sys.world, px = this.pos.x, pz = this.pos.z;
+    if (this.fly > 0.2 || (this.free(nx, nz) && w.climbOk(px, pz, nx, nz))) { this.pos.x = nx; this.pos.z = nz; return true; }
+    if (this.free(nx, pz) && w.climbOk(px, pz, nx, pz)) { this.pos.x = nx; return true; }
+    if (this.free(px, nz) && w.climbOk(px, pz, px, nz)) { this.pos.z = nz; return true; }
     return false;
   }
   setDir(dx, dz) { const l = Math.hypot(dx, dz) || 1; this.dir.x = dx / l; this.dir.z = dz / l; if (Math.abs(dx) > 0.05) this.flip = dx < 0 ? -1 : 1; }

@@ -939,3 +939,97 @@ export function makeFishAtlas(kind = 'koi') {
   P(x, ox + 18, 4, '#111'); P(x, ox + 18, 3, '#fff');
   return { tex: tex(c), cols: 4 };
 }
+
+// ---------------------------------------------------------------- Cánh đồng, cối xay gió, mây, đá cổ
+export function makeWheat(seed = 1) {
+  const [c, x] = cv(14, 20), r = rng(seed);
+  const stalk = ['#d8b84a', '#c4a038', '#e8cc62'];
+  for (let i = 0; i < 5; i++) {
+    const bx = 1 + i * 3 + ((r() * 2) | 0), h = 12 + ((r() * 7) | 0), lean = ((r() * 3) | 0) - 1;
+    for (let y = 0; y < h; y++) P(x, bx + Math.round((lean * y) / h), 19 - y, y < 4 ? '#8ca83c' : stalk[1]);
+    const tx = bx + lean, ty = 19 - h;
+    R(x, tx - 1, ty - 1, 3, 4, stalk[2]); P(x, tx, ty - 3, stalk[2]); P(x, tx - 1, ty, stalk[0]); P(x, tx + 1, ty + 1, stalk[0]); P(x, tx, ty - 2, '#f6e08a');
+  }
+  return tex(c);
+}
+
+export function makeSunflower() {
+  const [c, x] = cv(16, 30);
+  line(x, 8, 29, 8, 9, '#4b9a3a', 2);
+  R(x, 3, 20, 5, 2, '#5ab044'); R(x, 9, 15, 5, 2, '#5ab044'); P(x, 3, 19, '#5ab044'); P(x, 13, 14, '#5ab044');
+  const cx = 8, cy = 6;
+  for (let a = 0; a < 12; a++) { const ang = (a / 12) * Math.PI * 2; const px = Math.round(cx + Math.cos(ang) * 5), py = Math.round(cy + Math.sin(ang) * 5); R(x, px - 1, py - 1, 3, 3, a % 2 ? '#ffd02a' : '#ffbe1a'); }
+  for (let yy = -3; yy <= 3; yy++) for (let xx = -3; xx <= 3; xx++) if (xx * xx + yy * yy <= 10) P(x, cx + xx, cy + yy, (xx + yy) % 2 ? '#6a3e1a' : '#4a2a10');
+  return tex(c);
+}
+
+export function makePumpkin() {
+  const [c, x] = cv(18, 14);
+  const pal = { l: '#ffb04a', m: '#ee8420', d: '#c05a14', dd: '#8a3a0c' };
+  blob(x, 6, 8, 5, pal, null); blob(x, 12, 8, 5, pal, null); blob(x, 9, 7, 6, pal, null);
+  R(x, 8, 1, 2, 3, '#4a7a2a'); P(x, 10, 2, '#4a7a2a'); line(x, 9, 4, 9, 12, '#c05a14', 1);
+  R(x, 1, 11, 5, 1, '#4b9a3a'); R(x, 12, 11, 5, 1, '#4b9a3a');
+  return tex(c);
+}
+
+export function makeScarecrow() {
+  const [c, x] = cv(26, 40);
+  R(x, 12, 14, 3, 26, '#6a4326'); R(x, 2, 15, 22, 3, '#8a5c34'); R(x, 2, 15, 22, 1, '#a9743f');
+  R(x, 7, 14, 12, 14, '#c0442e'); R(x, 7, 14, 12, 3, '#e0634a'); R(x, 7, 24, 12, 3, '#7a2a1e'); R(x, 6, 20, 14, 2, '#3a2312'); R(x, 12, 20, 2, 2, '#f0bc3a');
+  for (const px of [1, 21]) { R(x, px, 17, 4, 4, '#e8cc62'); P(x, px, 21, '#e8cc62'); P(x, px + 2, 21, '#d8b84a'); P(x, px + 3, 21, '#e8cc62'); }
+  R(x, 8, 4, 10, 10, '#e8d29a'); R(x, 8, 4, 3, 10, '#f4e4b0'); R(x, 15, 4, 3, 10, '#c8b078');
+  P(x, 10, 8, '#222'); P(x, 15, 8, '#222'); R(x, 11, 11, 4, 1, '#222'); P(x, 11, 12, '#222'); P(x, 14, 12, '#222');
+  R(x, 5, 2, 16, 3, '#6a4326'); R(x, 9, -0, 8, 3, '#8a5c34'); R(x, 9, 2, 8, 1, '#c0442e');
+  return tex(c);
+}
+
+export function makeWindmillTower() {
+  const W = 56, H = 100, [c, x] = cv(W, H), r = rng(31);
+  for (let y = 20; y < 96; y++) {
+    const t = (y - 20) / 76, half = Math.round(9 + t * 13);
+    for (let xx = 28 - half; xx <= 28 + half; xx++) {
+      const u = (xx - (28 - half)) / (2 * half);
+      let col = u < 0.3 ? '#f0e4cc' : u > 0.72 ? '#a8946c' : '#d8c8a0';
+      if ((y + (xx >> 1)) % 7 === 0) col = u < 0.5 ? '#c8b88c' : '#8a7850';
+      if (r() < 0.03) col = '#8a7850';
+      P(x, xx, y, col);
+    }
+  }
+  R(x, 21, 74, 14, 22, '#6a4326'); R(x, 22, 75, 12, 21, '#8a5c34'); R(x, 27, 75, 1, 21, '#5a3a20'); R(x, 22, 84, 12, 1, '#5a3a20');
+  R(x, 24, 40, 8, 10, '#3a2a1a'); R(x, 25, 41, 6, 8, '#ffd98a'); R(x, 27, 41, 2, 8, '#5a3a20'); R(x, 25, 45, 6, 1, '#5a3a20');
+  for (let y = 4; y < 22; y++) { const half = Math.round(5 + ((y - 4) / 18) * 12); for (let xx = 28 - half; xx <= 28 + half; xx++) P(x, xx, y, xx < 28 - half * 0.3 ? '#d8603e' : xx > 28 + half * 0.4 ? '#8e2e20' : '#b8452f'); }
+  R(x, 25, 0, 6, 5, '#7e2a1e'); R(x, 24, 18, 8, 3, '#5a3a20');
+  return tex(c);
+}
+export function makeWindmillBlades() {
+  const S = 72, [c, x] = cv(S, S), cx = 36, cy = 36;
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2 + 0.25, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    line(x, cx, cy, cx + ux * 33, cy + uy * 33, '#6a4326', 3);
+    for (let t = 8; t < 33; t++) for (let w = 0; w < 7; w++) { const o = 2 + w; P(x, Math.round(cx + ux * t + nx * o), Math.round(cy + uy * t + ny * o), ((t + w) % 3) ? '#f0e4cc' : '#c8b88c'); }
+    for (let t = 8; t < 33; t += 5) line(x, cx + ux * t + nx * 2, cy + uy * t + ny * 2, cx + ux * t + nx * 8, cy + uy * t + ny * 8, '#8a5c34', 1);
+  }
+  R(x, cx - 3, cy - 3, 7, 7, '#8a5c34'); R(x, cx - 2, cy - 2, 5, 5, '#c8935a'); P(x, cx, cy, '#f0bc3a');
+  return tex(c);
+}
+
+export function makeCloud(seed = 1) {
+  const W = 96, H = 40, [c, x] = cv(W, H), r = rng(seed);
+  const pal = { l: '#ffffff', m: '#f2f6fa', d: '#d6e0ee', dd: '#b8c8de' };
+  const n = 5 + ((r() * 3) | 0);
+  for (let i = 0; i < n; i++) { const bx = 14 + (i / (n - 1)) * (W - 28), by = 22 - Math.sin((i / (n - 1)) * Math.PI) * 8 + (r() - 0.5) * 4; blob(x, bx, by, 8 + r() * 6, pal, r); }
+  blob(x, W / 2, 20, 12, pal, r);
+  R(x, 6, 30, W - 12, 4, 'rgba(0,0,0,0)');
+  return tex(c, { smooth: true });
+}
+
+export function makeMenhir(seed = 1) {
+  const [c, x] = cv(18, 38), r = rng(seed);
+  for (let y = 2; y < 36; y++) {
+    const half = Math.round(4 + Math.sin(y * 0.3 + seed) * 1 + (y > 30 ? 2 : 0) - (y < 6 ? (6 - y) : 0));
+    for (let xx = 9 - half; xx <= 9 + half; xx++) { const u = (xx - (9 - half)) / (2 * half + 1); P(x, xx, y, u < 0.3 ? '#b4b8bc' : u > 0.72 ? '#6a6f76' : '#8e949a'); if (r() < 0.06) P(x, xx, y, '#6a6f76'); }
+  }
+  for (let i = 0; i < 6; i++) P(x, 5 + ((r() * 8) | 0), 14 + ((r() * 16) | 0), '#4f7a40'); // rêu
+  line(x, 7, 12, 11, 12, '#5a5f66', 1); line(x, 8, 15, 10, 15, '#5a5f66', 1); P(x, 9, 18, '#5a5f66');  // chữ khắc
+  return tex(c);
+}

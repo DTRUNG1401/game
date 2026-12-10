@@ -22,7 +22,7 @@ $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const FOV = 28;
-const camera = new THREE.PerspectiveCamera(FOV, 2, 1, 120);
+const camera = new THREE.PerspectiveCamera(FOV, 2, 1, 700);
 const CAM_DIST = 17;
 const post = new Post(renderer);
 const world = new World(scene, renderer);
@@ -58,13 +58,30 @@ UI.onStart = () => UI.toast('Dùng 4 kỹ năng ở góc phải để đánh bù
 
 // ---- Camera theo nhân vật
 const camTarget = new THREE.Vector3(hero.pos.x, 0, hero.pos.z);
+// Chế độ "toàn cảnh": hạ góc nhìn, kéo xa, mở rộng tầm nhìn để thấy đồi núi, bầu trời và mây
+const SCEN = { pitch: THREE.MathUtils.degToRad(12), dist: 24, fov: 60, look: 3.0 };
+let scenic = 0, scenicOn = false, viewH = innerHeight, viewPr = 1;
+function setPointScale(fov) { pointScale.value = (viewH * viewPr) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))); }
+function toggleScenic() {
+  scenicOn = !scenicOn; document.body.classList.toggle('scenic', scenicOn);
+  const b = $('btn-scenic'); if (b) b.classList.toggle('on', scenicOn);
+  UI.toast(scenicOn ? 'Toàn cảnh: ngắm đồi núi, trời mây (bấm V để quay lại)' : 'Quay lại góc nhìn chiến đấu', 1800);
+}
+addEventListener('keydown', (e) => { if (e.code === 'KeyV' && UI.started && !e.repeat) toggleScenic(); });
+if ($('btn-scenic')) $('btn-scenic').addEventListener('click', () => toggleScenic());
 function placeCamera(dt, snap) {
-  const tx = Math.max(-9, Math.min(9, hero.pos.x)), tz = Math.max(-5.5, Math.min(7.5, hero.pos.z));
+  const tx = Math.max(PLAY.xmin + 8, Math.min(PLAY.xmax - 8, hero.pos.x)), tz = Math.max(PLAY.zmin + 6, Math.min(THREE.MathUtils.lerp(PLAY.zmax - 4, 5.5, scenic), hero.pos.z));
   const k = snap ? 1 : 1 - Math.pow(0.0015, dt);
   camTarget.x += (tx - camTarget.x) * k; camTarget.z += (tz - camTarget.z) * k;
+  scenic += ((scenicOn ? 1 : 0) - scenic) * (snap ? 1 : 1 - Math.pow(0.04, dt));
+  const s = scenic, L = THREE.MathUtils.lerp;
+  const pitch = L(PITCH, SCEN.pitch, s), dist = L(CAM_DIST, SCEN.dist, s), fov = L(FOV, SCEN.fov, s);
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); setPointScale(fov); }
+  world.windU.fade.value = L(8, 17, s);
+  scene.fog.near = L(25, 70, s); scene.fog.far = L(66, 230, s);
   const sx = (Math.random() - 0.5) * state.shake, sy = (Math.random() - 0.5) * state.shake;
-  camera.position.set(camTarget.x + sx, CAM_DIST * Math.sin(PITCH) + sy, camTarget.z + CAM_DIST * Math.cos(PITCH));
-  camera.lookAt(camTarget.x + sx, 0.9, camTarget.z);
+  camera.position.set(camTarget.x + sx, dist * Math.sin(pitch) + sy, camTarget.z + dist * Math.cos(pitch));
+  camera.lookAt(camTarget.x + sx, L(0.9, SCEN.look, s), camTarget.z);
   camera.updateMatrixWorld();
 }
 
@@ -76,7 +93,7 @@ function resize() {
   renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   camera.aspect = w / h; camera.updateProjectionMatrix();
   post.setSize(w, h, pr);
-  pointScale.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
+  viewH = h; viewPr = pr; setPointScale(camera.fov);
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150));
 resize();
