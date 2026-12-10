@@ -65,19 +65,22 @@ function blob(c, cx, cy, rad, pal, r) {
 
 // ---------------------------------------------------------------- Nhân vật Aric
 export const FW = 40, FH = 44;
-export const POSES = ['idle', 'walk0', 'walk1', 'slash', 'cast', 'dash'];
+export const POSES = ['idle', 'idle2', 'walk0', 'walk1', 'walk2', 'walk3', 'slash0', 'slash', 'slash2', 'cast0', 'cast', 'dash'];
 export const DIRS = ['side', 'front', 'back'];
 const K = {
   skin: '#f4cba0', skinD: '#d9a276', hair: '#6b3b1d', hairL: '#a0622e', hairD: '#40220f',
   band: '#e0392d', bandD: '#a82418', steel: '#b9c4d6', steelL: '#eaf1fb', steelD: '#7f8ca5', steelDD: '#4f5b73',
   tunic: '#cf3a2e', tunicD: '#8e251d', belt: '#5a381b', gold: '#f3c43e', goldD: '#b88a1c',
   pants: '#3d4770', pantsD: '#2a3150', boot: '#5b3a20', bootD: '#3a2312', glove: '#6a4527',
-  blade: '#e6eef9', bladeD: '#9db0cc', eye: '#241526',
+  fire: '#ff8a2a', fireL: '#ffd35a', blade: '#e6eef9', bladeD: '#9db0cc', eye: '#241526',
 };
 
 function sword(c, x0, y0, x1, y1) {
   line(c, x0, y0, x1, y1, K.bladeD, 3);
   line(c, x0, y0 - 1, x1, y1 - 1, K.blade, 1);
+  // vệt lửa âm ỉ dọc lưỡi kiếm
+  for (let k = 0.35; k < 1; k += 0.22) { const ex = Math.round(x0 + (x1 - x0) * k), ey = Math.round(y0 + (y1 - y0) * k) + 1; P(c, ex, ey, K.fire); P(c, ex + 1, ey, K.fireL); }
+  P(c, x1, y1, '#fff4c2');
   // chuôi + tay cầm vàng ở đầu x0,y0
   const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
   const nx = -dy / l, ny = dx / l;
@@ -89,10 +92,11 @@ function sword(c, x0, y0, x1, y1) {
 }
 
 function drawSide(c, pose) {
-  const swing = { idle: 0, walk0: 3, walk1: -3, slash: 3, cast: 0, dash: 6 }[pose];
-  const bob = pose === 'walk1' ? -1 : 0;
-  const lean = pose === 'dash' ? 2 : 0;
-  const t = pose === 'walk0' ? 0 : pose === 'walk1' ? 1 : 0;
+  const swing = { idle: 0, idle2: 0, walk0: 3, walk1: 1, walk2: -3, walk3: -1, slash0: -2, slash: 3, slash2: 4, cast0: 0, cast: 0, dash: 6 }[pose];
+  const bob = { idle2: 1, walk1: -1, walk3: -1, slash0: 1, slash2: 1, cast0: 1 }[pose] || 0;
+  const lean = pose === 'dash' ? 2 : pose === 'slash2' ? 2 : pose === 'slash0' ? -1 : 0;
+  const t = { walk0: 0, walk1: 1, walk2: 2, walk3: 1, idle2: 1 }[pose] || 0;
+  const liftF = pose === 'walk1' ? 2 : 0, liftB = pose === 'walk3' ? 2 : 0;
   // Khăn đỏ bay phía sau
   const sw = pose === 'dash' ? 4 : t;
   line(c, 16 + lean, 18 + bob, 9 + lean - sw, 21 + bob + sw, K.tunic, 3);
@@ -110,8 +114,9 @@ function drawSide(c, pose) {
     const bx = Math.round(hipX + sh);
     R(c, bx, 39 - lift, 6, 2, K.boot); R(c, bx, 41 - lift, 6, 1, K.bootD);
     P(c, bx + 1, 39 - lift, '#7a5230');
+    R(c, bx, 38 - lift, 4, 1, K.steelD); P(c, bx + 1, 38 - lift, K.steelL); // ống giày kim loại
   };
-  leg(17, -swing, swing < 0 ? 1 : 0, true);
+  leg(17, -swing, (swing < 0 ? 1 : 0) + liftB, true);
   // Thân: váy tunic + giáp
   R(c, 15 + lean, 29 + bob, 11, 5, K.tunic); R(c, 15 + lean, 33 + bob, 11, 1, K.tunicD);
   R(c, 22 + lean, 29 + bob, 3, 5, K.tunicD);
@@ -121,7 +126,7 @@ function drawSide(c, pose) {
   R(c, 19 + lean, 22 + bob, 2, 3, K.gold); P(c, 19 + lean, 22 + bob, '#fff1a8');
   R(c, 16 + lean, 28 + bob, 10, 2, K.belt); R(c, 20 + lean, 28 + bob, 2, 2, K.gold);
   // Chân trước
-  leg(21, swing, swing > 0 ? 1 : 0, false);
+  leg(21, swing, (swing > 0 ? 1 : 0) + liftF, false);
   // Khăn quanh cổ
   R(c, 17 + lean, 17 + bob, 9, 3, K.tunic); R(c, 17 + lean, 19 + bob, 9, 1, K.tunicD);
   // Đầu
@@ -148,24 +153,35 @@ function drawSide(c, pose) {
   } else if (pose === 'dash') {
     R(c, 17 + lean, 22, 6, 3, K.tunic); R(c, 14 + lean, 24, 4, 3, K.glove);
     sword(c, 15, 26, 2, 33);
+  } else if (pose === 'slash0') {
+    R(c, 21 + lean, 14, 3, 8, K.tunic); R(c, 21 + lean, 12, 4, 3, K.glove);
+    sword(c, 23, 13, 12, 2);
+  } else if (pose === 'slash2') {
+    R(c, 22 + lean, 22, 6, 3, K.tunic); R(c, 27 + lean, 23, 3, 3, K.glove);
+    sword(c, 29, 25, 39, 33);
+  } else if (pose === 'cast0') {
+    R(c, 21 + lean, 20, 5, 3, K.tunic); R(c, 25 + lean, 19, 3, 3, K.glove);
+    sword(c, 27, 20, 36, 13);
   } else {
-    const ab = pose === 'walk0' ? 1 : pose === 'walk1' ? -1 : 0;
+    const ab = { walk0: 1, walk1: 0, walk2: -1, walk3: 0, idle2: 1 }[pose] || 0;
     R(c, 21 + lean, 21 + bob, 4, 5, K.tunic); R(c, 22 + lean, 25 + bob + ab, 4, 3, K.glove);
+    R(c, 21 + lean, 25 + bob + ab, 5, 1, K.steelD); // giáp tay
     sword(c, 25, 26 + bob + ab, 33, 14 + bob + ab);
   }
 }
 
 function drawFront(c, pose, back) {
-  const swing = { idle: 0, walk0: 1, walk1: -1, slash: 0, cast: 0, dash: 0 }[pose];
-  const bob = pose === 'walk0' || pose === 'walk1' ? (pose === 'walk0' ? 0 : -1) : 0;
+  const swing = { walk0: 1, walk2: -1 }[pose] || 0;
+  const bob = { idle2: 1, walk1: -1, walk3: -1, slash0: 1, slash2: 1, cast0: 1 }[pose] || 0;
   const crouch = pose === 'dash' ? 2 : 0;
   const apart = pose === 'dash' ? 3 : pose === 'slash' ? 2 : 0;
   // Chân
-  const legs = [[15 - apart, swing === 1 ? 1 : 0], [21 + apart, swing === -1 ? 1 : 0]];
+  const legs = [[15 - apart, (swing === 1 ? 1 : 0) + (pose === 'walk1' ? 2 : 0)], [21 + apart, (swing === -1 ? 1 : 0) + (pose === 'walk3' ? 2 : 0)]];
   for (const [lx, lift] of legs) {
     R(c, lx, 31 + crouch, 4, 8 - lift - crouch, K.pants);
     R(c, lx + 3, 31 + crouch, 1, 8 - lift - crouch, K.pantsD);
     R(c, lx - 1, 39 - lift, 6, 2, K.boot); R(c, lx - 1, 41 - lift, 6, 1, K.bootD); P(c, lx, 39 - lift, '#7a5230');
+    R(c, lx - 1, 38 - lift, 6, 1, K.steelD); P(c, lx, 38 - lift, K.steelL); // ống giày kim loại
   }
   const b = bob + crouch;
   // Váy + thân giáp
@@ -207,14 +223,23 @@ function drawFront(c, pose, back) {
   // Tay
   const swL = swing === 1 ? -1 : swing === -1 ? 1 : 0;
   R(c, 11, 22 + b, 3, 4 + swL, K.tunic); R(c, 11, 26 + b + swL, 3, 3, K.glove);
-  if (pose === 'slash') {
+  if (pose === 'slash0') {
+    R(c, 26, 12, 3, 10, K.tunic); R(c, 26, 10, 4, 3, K.glove);
+    sword(c, 28, 11, 33, 0);
+  } else if (pose === 'slash2') {
+    R(c, 26, 23, 5, 4, K.tunic); R(c, 29, 26, 4, 3, K.glove);
+    sword(c, 31, 28, 38, 36);
+  } else if (pose === 'cast0') {
+    R(c, 26, 18, 5, 4, K.tunic); R(c, 29, 17, 3, 3, K.glove);
+    sword(c, 31, 18, 36, 11);
+  } else if (pose === 'slash') {
     R(c, 26, 21 + b, 7, 3, K.tunic); R(c, 32, 21 + b, 3, 3, K.glove);
     sword(c, 34, 22, 39, 18);
   } else if (pose === 'cast') {
     R(c, 26, 11, 3, 11, K.tunic); R(c, 26, 9, 3, 3, K.glove);
     sword(c, 27, 10, 27, 0);
   } else {
-    R(c, 26, 22 + b, 3, 4 - swL, K.tunic); R(c, 26, 26 + b - swL, 3, 3, K.glove);
+    R(c, 26, 22 + b, 3, 4 - swL, K.tunic); R(c, 26, 26 + b - swL, 3, 3, K.glove); R(c, 26, 25 + b - swL, 3, 1, K.steelD);
     if (!back) { // chuôi kiếm trên vai
       R(c, 27, 9 + b, 2, 3, K.gold); R(c, 26, 12 + b, 4, 1, K.gold); R(c, 27, 13 + b, 2, 3, K.belt);
     }
@@ -549,4 +574,132 @@ export function makeSkillIcons() {
       x.fillStyle = '#ffd23a'; x.beginPath(); x.moveTo(12, 8); x.lineTo(14, 13); x.lineTo(12, 17); x.lineTo(10, 13); x.closePath(); x.fill();
     }),
   ];
+}
+
+// ---------------------------------------------------------------- Làng: nhà, giếng, hàng rào, đồ vật
+export function makeHouse(roof = '#b8452f', seed = 1) {
+  const W = 84, H = 76, [c, x] = cv(W, H), r = rng(seed);
+  const rf = { l: '#e0795a', m: roof, d: '#7e2a1e' };
+  const wall = { l: '#ecd7a6', m: '#d3b57e', d: '#a98659' };
+  // nền đá
+  R(x, 12, 56, 60, 6, '#8b8f94'); for (let i = 0; i < 14; i++) R(x, 12 + i * 4 + (r() * 2 | 0), 57 + (i % 2) * 3, 3, 2, i % 3 ? '#a4a8ad' : '#6f7479');
+  // tường ván gỗ
+  R(x, 13, 28, 58, 28, wall.m); R(x, 13, 28, 6, 28, wall.l); R(x, 65, 28, 6, 28, wall.d);
+  for (let yy = 30; yy < 56; yy += 4) R(x, 13, yy, 58, 1, wall.d);
+  for (let i = 0; i < 40; i++) P(x, 14 + (r() * 56 | 0), 29 + (r() * 26 | 0), r() < 0.5 ? wall.l : wall.d);
+  // khung gỗ
+  R(x, 12, 26, 2, 32, '#5a3a20'); R(x, 70, 26, 2, 32, '#5a3a20'); R(x, 12, 54, 60, 2, '#5a3a20');
+  // cửa
+  R(x, 36, 36, 14, 20, '#3d2514'); R(x, 37, 37, 12, 19, '#7a4b28'); for (let i = 0; i < 4; i++) R(x, 37 + i * 3, 37, 1, 19, '#5c3519');
+  R(x, 37, 45, 12, 1, '#4a2b14'); P(x, 46, 46, '#f3c43e'); R(x, 35, 34, 16, 2, '#5a3a20');
+  // cửa sổ sáng đèn
+  for (const wx of [18, 56]) {
+    R(x, wx - 1, 35, 12, 12, '#5a3a20'); R(x, wx, 36, 10, 10, '#ffd98a'); R(x, wx, 36, 10, 3, '#fff2bd');
+    R(x, wx + 4, 36, 1, 10, '#5a3a20'); R(x, wx, 40, 10, 1, '#5a3a20'); R(x, wx - 2, 47, 14, 2, '#5a3a20');
+    R(x, wx, 49, 3, 2, '#e0556a'); R(x, wx + 4, 49, 3, 2, '#ffd24a'); R(x, wx + 8, 49, 2, 2, '#fff'); // chậu hoa
+  }
+  // ống khói
+  R(x, 56, 4, 9, 18, '#7b6a62'); R(x, 56, 4, 3, 18, '#9a8a80'); R(x, 55, 3, 11, 3, '#5d4f48');
+  // mái (tam giác trên tường, rộng hơn tường)
+  for (let yy = 8; yy < 30; yy++) {
+    const t = (yy - 8) / 22, half = Math.round(10 + t * 33);
+    for (let xx = 42 - half; xx <= 42 + half; xx++) {
+      const u = (xx - (42 - half)) / Math.max(1, 2 * half);
+      let col = u < 0.35 ? rf.l : u > 0.75 ? rf.d : rf.m;
+      if ((yy + (xx >> 1)) % 4 === 0) col = u < 0.5 ? rf.m : rf.d;
+      if (yy >= 28) col = rf.d;
+      P(x, xx, yy, col);
+    }
+  }
+  line(x, 42, 7, 42, 9, '#5a3a20', 2);
+  for (let xx = 0; xx < 4; xx++) P(x, 36 + xx * 4, 9, '#f6d49a');
+  return tex(c);
+}
+
+export function makeWell() {
+  const [c, x] = cv(32, 38), r = rng(5);
+  R(x, 6, 18, 20, 16, '#9a9fa5'); R(x, 6, 18, 5, 16, '#b8bdc2'); R(x, 21, 18, 5, 16, '#767b81');
+  for (let i = 0; i < 12; i++) R(x, 6 + (i % 4) * 5, 20 + ((i / 4) | 0) * 5, 4, 1, '#6a6f75');
+  R(x, 5, 16, 22, 3, '#c4c9ce'); R(x, 8, 17, 16, 2, '#2a4a5a');
+  R(x, 7, 5, 2, 14, '#6a4326'); R(x, 23, 5, 2, 14, '#6a4326');
+  for (let yy = 1; yy < 6; yy++) { const half = 12 - yy * 2 + 3; R(x, 16 - half, yy + 1, half * 2, 1, yy < 3 ? '#c0442e' : '#8e2e20'); }
+  line(x, 16, 7, 16, 14, '#3a2312', 1); R(x, 14, 14, 4, 3, '#7a5230');
+  return tex(c);
+}
+
+export function makeSign() {
+  const [c, x] = cv(28, 40);
+  R(x, 12, 10, 4, 30, '#6a4326'); R(x, 12, 10, 1, 30, '#8a5c34');
+  R(x, 3, 8, 21, 8, '#a9743f'); R(x, 3, 8, 21, 1, '#c8935a'); R(x, 3, 15, 21, 1, '#6a4326');
+  for (let i = 0; i < 4; i++) R(x, 6 + i * 4, 11, 2, 1, '#4a2b14');
+  R(x, 8, 19, 18, 7, '#9a6a38'); R(x, 8, 19, 18, 1, '#c8935a'); R(x, 8, 25, 18, 1, '#6a4326');
+  for (let i = 0; i < 3; i++) R(x, 11 + i * 4, 22, 2, 1, '#4a2b14');
+  return tex(c);
+}
+
+export function makeFence(seed = 3) { // một đoạn rào dài 2 đơn vị
+  const [c, x] = cv(44, 22), r = rng(seed);
+  R(x, 2, 8, 40, 2, '#8a5c34'); R(x, 2, 14, 40, 2, '#8a5c34'); R(x, 2, 8, 40, 1, '#b8844c');
+  for (const px of [3, 20, 38]) {
+    R(x, px, 3, 4, 19, '#a9743f'); R(x, px, 3, 1, 19, '#c8935a'); R(x, px + 3, 3, 1, 19, '#6a4326'); R(x, px, 2, 4, 1, '#d6a468');
+  }
+  for (let i = 0; i < 18; i++) P(x, 2 + (r() * 40 | 0), 4 + (r() * 17 | 0), '#6a4326');
+  return tex(c);
+}
+
+export function makeBarrel() {
+  const [c, x] = cv(20, 24);
+  R(x, 3, 4, 14, 18, '#8a5a2e'); R(x, 2, 7, 16, 12, '#8a5a2e'); R(x, 3, 4, 3, 18, '#b07a42'); R(x, 13, 4, 4, 18, '#5e3a1c');
+  R(x, 2, 7, 16, 2, '#4a4f58'); R(x, 2, 16, 16, 2, '#4a4f58'); R(x, 4, 2, 12, 3, '#6a4326'); R(x, 5, 2, 10, 2, '#9a6a38');
+  return tex(c);
+}
+
+export function makeCrate() {
+  const [c, x] = cv(24, 22);
+  R(x, 2, 4, 20, 17, '#b8844c'); R(x, 2, 4, 20, 2, '#d6a468'); R(x, 2, 19, 20, 2, '#6a4326');
+  R(x, 2, 4, 2, 17, '#6a4326'); R(x, 20, 4, 2, 17, '#6a4326'); line(x, 4, 6, 20, 19, '#8a5c34', 2); line(x, 20, 6, 4, 19, '#8a5c34', 1);
+  return tex(c);
+}
+
+export function makeHay() {
+  const [c, x] = cv(32, 28), r = rng(9);
+  const pal = { l: '#f4dd7a', m: '#d9b84e', d: '#a8862e', dd: '#7a5c1c' };
+  blob(x, 16, 16, 12, pal, r);
+  for (let i = 0; i < 30; i++) { const px = 6 + (r() * 20 | 0), py = 6 + (r() * 16 | 0); R(x, px, py, 3, 1, r() < 0.5 ? pal.l : pal.d); }
+  R(x, 5, 20, 22, 2, '#7a5c1c'); R(x, 6, 14, 20, 1, '#7a5c1c');
+  return tex(c);
+}
+
+export function makeStump() {
+  const [c, x] = cv(20, 18);
+  R(x, 3, 6, 14, 10, '#6a4326'); R(x, 3, 6, 4, 10, '#8a5c34'); R(x, 13, 6, 4, 10, '#4a2f1a');
+  R(x, 2, 15, 16, 2, '#3a2312'); R(x, 4, 3, 12, 5, '#d6a468'); R(x, 6, 4, 8, 3, '#c28d52'); R(x, 8, 5, 4, 1, '#8a5c34');
+  return tex(c);
+}
+
+export function makePost() { // cột đèn gỗ treo lồng đèn
+  const [c, x] = cv(22, 52);
+  R(x, 9, 12, 4, 40, '#6a4326'); R(x, 9, 12, 1, 40, '#8a5c34'); R(x, 9, 8, 12, 3, '#6a4326');
+  R(x, 17, 11, 1, 3, '#3a2312'); R(x, 14, 14, 7, 9, '#2a1a10'); R(x, 15, 15, 5, 7, '#ffcf6a'); R(x, 16, 16, 3, 5, '#fff2bd');
+  R(x, 14, 13, 7, 2, '#3a2312'); R(x, 14, 22, 7, 1, '#3a2312');
+  return tex(c);
+}
+
+export function makeFlowerBed(seed = 1) {
+  const [c, x] = cv(40, 18), r = rng(seed);
+  R(x, 2, 8, 36, 9, '#6a4326'); R(x, 2, 8, 36, 2, '#8a5c34'); R(x, 2, 15, 36, 2, '#4a2f1a');
+  R(x, 3, 10, 34, 5, '#4a3320');
+  const cols = ['#ff7aa0', '#ffd24a', '#ffffff', '#9fc2ff', '#ff9a4a'];
+  for (let i = 0; i < 16; i++) { const px = 4 + (i * 2.1 | 0) + (r() * 2 | 0), py = 3 + (r() * 6 | 0); line(x, px, py + 4, px, 11, '#3f8f38', 1); P(x, px, py, cols[i % 5]); P(x, px + 1, py + 1, cols[i % 5]); P(x, px - 1, py + 1, cols[i % 5]); P(x, px, py + 1, '#fff3a0'); }
+  return tex(c);
+}
+
+export function makeCart() {
+  const [c, x] = cv(44, 28);
+  R(x, 6, 9, 30, 10, '#a9743f'); R(x, 6, 9, 30, 2, '#d6a468'); R(x, 6, 18, 30, 2, '#6a4326');
+  for (let i = 0; i < 5; i++) R(x, 8 + i * 6, 11, 1, 8, '#7a4b28');
+  R(x, 34, 12, 8, 2, '#6a4326'); R(x, 4, 12, 2, 5, '#6a4326');
+  for (const wx of [13, 29]) { blob(x, wx, 21, 5, { l: '#a9743f', m: '#7a4b28', d: '#4a2f1a', dd: '#2a1a10' }); R(x, wx - 1, 20, 3, 3, '#c8935a'); }
+  for (let i = 0; i < 6; i++) { R(x, 9 + i * 4, 5, 3, 5, '#e0a040'); R(x, 9 + i * 4, 5, 3, 1, '#f6d070'); } // rơm/rau củ
+  return tex(c);
 }

@@ -23,7 +23,13 @@ const PATHS = [
   [[-4.5, 0.5], [-7.5, -2.5], [-9.6, -6.2], [-10, -8]],
   [[-1, 5.2], [3, 3.4], [6.3, 0.4]],
   [[6.3, 0.4], [10, -2.8], [10.6, -6.8], [10.4, -8]],
+  [[-10, -8], [-12, -9], [-13.2, -9.2]],                       // tới nhà phía tây
+  [[10.4, -8], [12.4, -9], [13.2, -9.2]],                      // tới nhà phía đông
+  [[-4.5, 0.5], [-7, 3.8], [-10.5, 6.8], [-13.4, 9.2], [-13.6, 10]], // tới nhà tây-nam
+  [[0.8, 8], [3, 8.6], [4.6, 9.4]],                            // nhánh ra giếng
 ];
+const HOUSES = [[-13.2, -10.6, '#b8452f', 1], [13.2, -10.6, '#3f6fa6', 2], [-13.6, 8.6, '#c9892b', 3]];
+const nearHouse = (x, z, pad = 0) => HOUSES.some(([hx, hz]) => Math.abs(x - hx) < 3.4 + pad && z > hz - 3.2 - pad && z < hz + 1.8 + pad);
 const DIRT_DISCS = [[FIRE.x, FIRE.z, 3.4], [6.8, 0.2, 4.4]];
 function distSeg(px, pz, a, b) {
   const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz)));
@@ -224,6 +230,7 @@ export class World {
     this.buildBridge();
     this.buildForest();
     this.buildProps();
+    this.buildVillage();
     this.buildCamp();
     this.buildAtmosphere();
   }
@@ -299,11 +306,13 @@ export class World {
     const spots = [[], [], []];
     for (let x = WORLD.X0 + 1; x < WORLD.X0 + WORLD.W - 1; x += 1.7) for (let z = WORLD.Z0 + 1; z < PLAY.zmin + 3; z += 1.6) {
       const px = x + (rnd() - 0.5) * 1.2, pz = z + (rnd() - 0.5) * 1.0;
+      if (nearHouse(px, pz, 0.8)) continue;
       const k = rnd() < 0.55 ? 1 : rnd() < 0.6 ? 0 : 2;
       spots[k].push([px, heightAtTile(px, pz), pz, 1.1 + rnd() * 0.7]);
     }
     for (let z = PLAY.zmin; z < PLAY.zmax + 4; z += 1.8) for (const side of [-1, 1]) for (let o = 0; o < 4; o++) {
       const px = side * (PLAY.xmax + 0.8 + o * 1.8 + rnd()), pz = z + rnd();
+      if (nearHouse(px, pz, 0.8)) continue;
       const k = rnd() < 0.5 ? 1 : rnd() < 0.5 ? 0 : 2;
       spots[k].push([px, heightAtTile(px, pz), pz, 1.1 + rnd() * 0.7]);
     }
@@ -322,9 +331,10 @@ export class World {
 
     // Cây lớn nổi bật gần khu chơi
     const hero = [
-      [11.6, -1.8, 0, 1.55], [14.6, 3.2, 1, 1.3], [-12.4, -2.2, 0, 1.5], [-14.6, 4.4, 1, 1.35], [-9.8, 6.4, 2, 1.1],
-      [-11, -6.4, 1, 1.25], [12.2, -6.6, 0, 1.2], [16, -4, 1, 1.4], [-16, -7, 0, 1.35],
-      [-15.5, 11.6, 1, 1.9], [16.2, 12, 0, 2.0], [-11.5, 12.6, 1, 1.5], [12.5, 13, 1, 1.6],
+      [17.6, -2.2, 0, 1.55], [14.6, 3.2, 1, 1.3], [-18.0, -2.4, 0, 1.5], [-14.6, 4.4, 1, 1.35], [-9.8, 6.4, 2, 1.1],
+      [-18.2, -6.4, 1, 1.25], [18.4, -6.6, 0, 1.2], [18, -4.6, 1, 1.4],
+      [-20, 11.6, 1, 1.9], [16.2, 12, 0, 2.0], [12.5, 13, 1, 1.6],
+      [-17.8, -4.2, 0, 1.2], [18.4, 0.6, 2, 1.1], [-18.2, 1.8, 2, 1.15], [15.8, 8, 1, 1.35], [7.5, 9.8, 2, 1.0], [-6, -11.2, 1, 1.2], [6, -11.4, 0, 1.2], [9.4, 8.6, 0, 1.15],
     ];
     for (const [x, z, k, s] of hero) {
       const [w, h] = kindSize[k];
@@ -425,6 +435,71 @@ export class World {
     this.lanternGlow = glow;
   }
 
+  // --- Làng: nhà, giếng, hàng rào, thùng, rơm, đèn cột, luống hoa
+  buildVillage() {
+    const scene = this.scene;
+    this.houses = [];
+    this.postGlows = [];
+    const place = (tex, w, h, x, z, { r = 0, dy = 0, shadow = 1.2, flip = 1 } = {}) => {
+      const s = this.sprite(tex, w, h);
+      s.position.set(x, groundY(x, z) + dy, z); s.scale.x = flip; scene.add(s);
+      if (shadow) this.blobShadow(x, z + 0.1, shadow);
+      if (r) this.circle(x, z, r);
+      return s;
+    };
+    // nhà
+    for (const [x, z, col, seed] of HOUSES) {
+      const tx = A.makeHouse(col, seed), sc = 1.12;
+      const h = place(tx, 84 / A.PPU * sc, 76 / A.PPU * sc, x, z, { dy: -0.62 * sc, shadow: 0 });
+      this.blobShadow(x + 0.1, z - 0.3, 2.7);
+      for (let t = -1.9; t <= 1.9; t += 0.75) this.circle(x + t, z - 0.35, 0.5);
+      // ánh sáng cửa sổ
+      for (const wx of [-1.1, 1.1]) {
+        const g = this.sprite(A.makeGlow('rgba(255,214,130,1)', 'rgba(255,170,60,0.35)'), 1.6, 1.6, { additive: true });
+        g.material.opacity = 0.55; g.position.set(x + wx * sc, 1.35 * sc, z + 0.05); g.rotation.x = -PITCH; scene.add(g);
+        this.postGlows.push(g);
+      }
+      this.houses.push({ x: x + 0.7, y: 3.55 * sc, z: z - 0.3 });
+    }
+    // giếng, biển chỉ đường
+    place(A.makeWell(), 1.6, 1.9, 4.8, 9.6, { r: 0.7, dy: -0.15, shadow: 1.3 });
+    place(A.makeSign(), 1.4, 2.0, 2.3, 5.5, { r: 0.25, shadow: 0.7 });
+    // hàng rào
+    const fenceTex = [A.makeFence(3), A.makeFence(4)];
+    const fence = (x, z, i = 0) => {
+      place(fenceTex[i % 2], 2.2, 1.1, x, z, { shadow: 0 });
+      for (const t of [-0.8, 0, 0.8]) this.circle(x + t, z - 0.05, 0.22);
+    };
+    [-16.6, -15.4, -11.6, -10.4].forEach((x, i) => fence(x, -8.6, i));
+    [10.4, 11.6, 15.4, 16.6].forEach((x, i) => fence(x, -8.6, i));
+    [-16.6, -15.4, -11.8, -10.6].forEach((x, i) => fence(x, 10.2, i));
+    // thùng, rương, rơm, xe
+    const barrel = A.makeBarrel(), crate = A.makeCrate();
+    place(barrel, 1.0, 1.2, -11.4, -9.9, { r: 0.38, shadow: 0.6 });
+    place(crate, 1.2, 1.1, -15.1, -9.9, { r: 0.42, shadow: 0.7 });
+    place(crate, 1.0, 0.95, -15.2, -9.1, { r: 0.38, shadow: 0.6, flip: -1 });
+    place(barrel, 1.0, 1.2, 11.5, -9.8, { r: 0.38, shadow: 0.6 });
+    place(barrel, 1.0, 1.2, 12.2, -9.2, { r: 0.38, shadow: 0.6, flip: -1 });
+    place(A.makeHay(), 1.7, 1.5, 15.4, -9.9, { r: 0.7, shadow: 1.0 });
+    place(A.makeCart(), 2.3, 1.45, 15.6, -6.4, { r: 0.85, shadow: 1.2 });
+    place(barrel, 1.0, 1.2, -11.1, 9.4, { r: 0.38, shadow: 0.6 });
+    place(crate, 1.2, 1.1, -10.2, 9.7, { r: 0.42, shadow: 0.7 });
+    place(A.makeCart(), 2.3, 1.45, -9.0, 8.2, { r: 0.85, shadow: 1.2, flip: -1 });
+    // gốc cây
+    for (const [x, z] of [[9.6, 6.0], [-9.2, -6.2], [14.2, 7.6], [-7.2, 9.4]]) place(A.makeStump(), 1.0, 0.9, x, z, { r: 0.4, shadow: 0.6 });
+    // luống hoa
+    place(A.makeFlowerBed(1), 2.0, 0.9, -16.0, 8.2, { shadow: 0 });
+    place(A.makeFlowerBed(2), 2.0, 0.9, -11.6, 7.4, { shadow: 0 });
+    place(A.makeFlowerBed(3), 2.0, 0.9, 11.0, -11.3, { shadow: 0 });
+    // cột đèn
+    for (const [x, z] of [[-0.9, 9.8], [2.3, 10.4], [-11.9, -8.1], [11.9, -8.1], [-9.0, 5.2], [8.3, 4.8]]) {
+      place(A.makePost(), 1.1, 2.6, x, z, { r: 0.2, shadow: 0.6 });
+      const g = this.sprite(A.makeGlow('rgba(255,210,120,1)', 'rgba(255,170,70,0.4)'), 2.2, 2.2, { additive: true });
+      g.material.opacity = 0.5; g.position.set(x + 0.3, 1.55, z + 0.05); g.rotation.x = -PITCH; scene.add(g);
+      this.postGlows.push(g);
+    }
+  }
+
   // --- Trại lửa (lửa, củi, nồi, tàn lửa)
   buildCamp() {
     const scene = this.scene;
@@ -463,7 +538,7 @@ export class World {
     flat.rotation.x = -Math.PI / 2; flat.position.set(FIRE.x, 0.05, FIRE.z); scene.add(flat); this.fireFlat = flat;
 
     this.ember = new Particles(scene, 120, true);
-    this.smoke = new Particles(scene, 40, false);
+    this.smoke = new Particles(scene, 90, false);
   }
 
   // --- Không khí: tia nắng, bóng lá, đom đóm
@@ -525,6 +600,8 @@ export class World {
     this.fireGlow.material.opacity = 0.42 + 0.18 * fl;
     this.fireFlat.material.opacity = 0.35 + 0.18 * fl;
     this.lanternGlow.material.opacity = 0.5 + 0.12 * Math.sin(t * 3.1);
+    this.postGlows.forEach((g, i) => { g.material.opacity = 0.45 + 0.1 * Math.sin(t * 2.7 + i * 1.9); });
+    for (const h of this.houses) if (Math.random() < dt * 1.6) this.smoke.emit({ x: h.x, y: h.y, z: h.z, vx: 0.25, vy: 0.55, vz: 0, life: 3.2, s0: 0.3, s1: 1.2, c0: [0.8, 0.8, 0.78, 0.2], c1: [0.85, 0.85, 0.83, 0] });
     this.lanternLight.intensity = 2.0 + 0.25 * Math.sin(t * 3.7);
     // tàn lửa + khói
     if (Math.random() < dt * 22) this.ember.emit({ x: FIRE.x + (Math.random() - 0.5) * 0.5, y: 0.5, z: FIRE.z + (Math.random() - 0.5) * 0.4, vx: (Math.random() - 0.5) * 0.5, vy: 0.9 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.4, life: 1.6 + Math.random(), s0: 0.09, s1: 0.02, c0: [1, 0.7, 0.25, 1], c1: [1, 0.25, 0.05, 0], drag: 0.2 });

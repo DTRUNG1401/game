@@ -82,7 +82,7 @@ export class Hero {
     }
     return best || { x: this.face.x, z: this.face.z };
   }
-  setPose(p, t) { this.pose = p; this.poseT = t; }
+  setPose(p, t) { this.pose = p; this.poseT = t; this.poseDur = Math.max(t, 0.001); }
   face2(a) { this.face = { x: a.x, z: a.z }; if (Math.abs(a.x) > 0.15) this.flip = a.x < 0 ? -1 : 1; }
   tryMove(dx, dz) {
     const w = this.world;
@@ -324,12 +324,19 @@ export class Hero {
     this.pos.y += (targetY - this.pos.y) * Math.min(1, dt * 14);
 
     // Chọn khung hình
-    let pose = this.poseT > 0 ? this.pose : this.moving ? (Math.floor(this.walkT * 6) % 2 ? 'walk1' : 'walk0') : 'idle';
+    let pose;
+    if (this.poseT > 0) {
+      const k = 1 - this.poseT / this.poseDur;
+      if (this.pose === 'slash') pose = k < 0.22 ? 'slash0' : k < 0.62 ? 'slash' : 'slash2';
+      else if (this.pose === 'cast') pose = k < 0.45 ? 'cast0' : 'cast';
+      else pose = this.pose;
+    } else if (this.moving) pose = 'walk' + (Math.floor(this.walkT * 7) % 4);
+    else pose = Math.floor(performance.now() / 520) % 2 ? 'idle2' : 'idle';
     const ax = Math.abs(this.face.x), az = Math.abs(this.face.z);
     const row = az > ax * 1.15 ? (this.face.z > 0 ? 1 : 2) : 0;
     this.setFrame(row, A.POSES.indexOf(pose));
     this.mesh.scale.x = this.flip;
-    const bob = !this.poseT && this.moving ? Math.abs(Math.sin(this.walkT * 6 * Math.PI)) * 0.04 : (pose === 'idle' ? Math.sin(performance.now() / 420) * 0.012 : 0);
+    const bob = !this.poseT && this.moving ? 0 : (pose === 'idle' ? Math.sin(performance.now() / 420) * 0.012 : 0);
     this.mesh.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.shadow.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z + 0.05);
 
