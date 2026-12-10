@@ -89,11 +89,15 @@ export function groundY(x, z) {
   return hillH(Math.floor(x) + 0.5, Math.floor(z) + 0.5);
 }
 // Thửa ruộng: 0 lúa mì, 1 hướng dương, 2 bí ngô, 3 rau non; -1 là không phải ruộng
+// Mỗi thửa là hình chữ nhật thẳng hàng; cây trồng thành hàng thẳng theo trục x, cách nhau `sp` theo z, bắt đầu từ z0
+export const PLOTS = [
+  { x0: 20, x1: 27, z0: -8.5, z1: -1.6, row0: -8.0, sp: 0.55 },   // lúa mì
+  { x0: 28.5, x1: 33.2, z0: -8.5, z1: -1.6, row0: -7.6, sp: 1.2 }, // hướng dương
+  { x0: 20, x1: 27, z0: 1.8, z1: 8.8, row0: 2.6, sp: 1.5 },       // bí ngô
+  { x0: 28.5, x1: 33.2, z0: 1.8, z1: 8.8, row0: 2.4, sp: 0.6 },   // rau non
+];
 export function farmPlot(x, z) {
-  if (x > 20 && x < 27 && z > -8.5 && z < -1.6) return 0;
-  if (x > 28.5 && x < 33.2 && z > -8.5 && z < -1.6) return 1;
-  if (x > 20 && x < 27 && z > 1.8 && z < 8.8) return 2;
-  if (x > 28.5 && x < 33.2 && z > 1.8 && z < 8.8) return 3;
+  for (let i = 0; i < PLOTS.length; i++) { const p = PLOTS[i]; if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return i; }
   return -1;
 }
 
@@ -121,9 +125,11 @@ function paintGround() {
         else if (th > 4.4) col = ['#7e8088', '#6c6e78', '#8e9096', '#5e6068'][(r() * 4) | 0];
         else col = ['#3d7d36', '#2f6a30', '#265a2c', '#4a8a3a'][Math.min(3, Math.floor((r() + (Math.sin(wx * 0.9) * 0.5 + 0.5)) * 2))];
       } else if (farmPlot(wx, wz) >= 0 && dirtAmount(wx, wz) < -0.3) { // thửa ruộng
-        const fp = farmPlot(wx, wz), row = Math.floor(wx * 2.5 + wz * 0.0) % 2 === 0;
-        col = fp === 0 ? (row ? '#c9a845' : '#b8942f') : fp === 1 ? (row ? '#6e4a2a' : '#5c3e22') : fp === 2 ? (row ? '#7a5630' : '#684826') : (row ? '#6cae3c' : '#4e9232');
-        if (r() < 0.08) col = '#4a3220';
+        const fp = farmPlot(wx, wz), P0 = PLOTS[fp];
+        const ph = (((wz - P0.row0) / P0.sp) % 1 + 1) % 1, ridge = Math.min(ph, 1 - ph) < 0.32;   // luống đất thẳng hàng theo hàng cây
+        const edge = Math.min(wx - P0.x0, P0.x1 - wx, wz - P0.z0, P0.z1 - wz) < 0.22;               // viền thửa
+        col = edge ? '#8a6a3a' : fp === 0 ? (ridge ? '#c9a845' : '#a8862a') : fp === 1 ? (ridge ? '#7a5230' : '#5c3e22') : fp === 2 ? (ridge ? '#86603a' : '#684826') : (ridge ? '#6cae3c' : '#4a8a30');
+        if (!edge && r() < 0.06) col = '#4a3220';
       } else {
         const dirt = dirtAmount(wx, wz) + (r() - 0.5) * 0.35;
         if (dirt > 0.05) {
@@ -584,12 +590,15 @@ export class World {
     const scene = this.scene, place = (...a) => this.place(...a);
     const grid = (x0, x1, z0, z1, dx, dz, jit = 0.25) => { const o = []; for (let x = x0; x < x1; x += dx) for (let z = z0; z < z1; z += dz) o.push([x + (rnd() - 0.5) * jit * dx * 2, z + (rnd() - 0.5) * jit * dz * 2]); return o; };
     // lúa mì vàng (hai kiểu), hướng dương, bí ngô, rau non
-    inst(A.makeWheat(1), 0.85, 1.2, grid(20.4, 26.8, -8.3, -1.8, 0.5, 0.42), [0.9, 1.25], 0.26);
-    inst(A.makeWheat(2), 0.85, 1.2, grid(20.6, 26.6, -8.1, -2.0, 0.55, 0.5), [0.9, 1.25], 0.26);
-    inst(A.makeSunflower(), 0.9, 1.7, grid(28.9, 33, -8.2, -1.8, 1.05, 0.95, 0.3), [0.9, 1.25], 0.14);
-    inst(A.makePumpkin(), 0.95, 0.75, grid(20.8, 26.6, 2.2, 8.6, 1.5, 1.35, 0.3), [0.8, 1.25], 0);
-    inst(A.makeTuft(3, 1), 0.8, 0.7, grid(28.9, 33, 2.1, 8.6, 0.42, 0.4), [0.8, 1.1], 0.14);
-    inst(A.makeTuft(4, 0), 0.8, 0.7, grid(29, 33, 2.3, 8.6, 0.5, 0.45), [0.8, 1.1], 0.14);
+    const rows = (pi, dx, margin = 0.45) => { const p = PLOTS[pi], out = []; for (let z = p.row0; z < p.z1 - 0.25; z += p.sp) { const row = []; for (let x = p.x0 + margin; x <= p.x1 - margin + 1e-6; x += dx) row.push([x, z]); out.push(row); } return out; };
+    const flat = (rr) => rr.flat(), alt = (rr, k) => rr.filter((_, i) => i % 2 === k).flat();
+    const wheat = rows(0, 0.42, 0.4), sun = rows(1, 1.0, 0.55), pump = rows(2, 1.5, 0.7), veg = rows(3, 0.45, 0.4);
+    inst(A.makeWheat(1), 0.85, 1.2, alt(wheat, 0), [1.0, 1.0], 0.26);
+    inst(A.makeWheat(2), 0.85, 1.2, alt(wheat, 1), [1.0, 1.0], 0.26);
+    inst(A.makeSunflower(), 0.9, 1.7, flat(sun), [1.0, 1.0], 0.14);
+    inst(A.makePumpkin(), 0.95, 0.75, flat(pump), [1.0, 1.0], 0);
+    inst(A.makeTuft(3, 1), 0.8, 0.7, alt(veg, 0), [1.0, 1.0], 0.14);
+    inst(A.makeTuft(4, 0), 0.8, 0.7, alt(veg, 1), [1.0, 1.0], 0.14);
     // đồng hoa phía nam và hoa dại ven đồi
     const rect = (n, x0, x1, z0, z1) => { const o = []; for (let i = 0; i < n * 5 && o.length < n; i++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (dirtAmount(x, z) > -0.3 || farmPlot(x, z) >= 0 || nearHouse(x, z)) continue; o.push([x, z]); } return o; };
     for (const [col, n] of [['#ff9ec0', 90], ['#ffffff', 80], ['#ffd24a', 90], ['#8fb8ff', 70], ['#d79bff', 70], ['#ff6a5a', 50]]) inst(A.makeFlower(col), 0.4, 0.6, rect(n, -33, 33, 11, 15), [0.8, 1.3], 0.1);

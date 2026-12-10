@@ -15,6 +15,9 @@ const SPECIES = {
   bird:   { w: 0.9, h: 0.8, foot: 1, r: 0.1, walk: 0.5, run: 0, fear: 3.2, look: 4, hop: false, eat: 'peck', rate: 1.5, fly: true },
   fox:    { w: 2.3, h: 1.5, foot: 2, r: 0.35, walk: 1.2, run: 5.0, fear: 5, look: 7, hop: false, eat: 'sniff', rate: 1 },
   squirrel: { w: 1.25, h: 1.25, foot: 2, r: 0.15, walk: 1.7, run: 5.4, fear: 4, look: 5, hop: false, eat: 'eat', rate: 1.3 },
+  sheep:  { w: 2.3, h: 1.8, foot: 2, r: 0.4, walk: 0.7, run: 3.8, fear: 5, look: 6, hop: false, eat: 'graze', rate: 1.6 },
+  cow:    { w: 2.7, h: 2.1, foot: 2, r: 0.55, walk: 0.55, run: 3.2, fear: 5, look: 7, hop: false, eat: 'graze', rate: 1.6 },
+  chicken: { w: 1.1, h: 1.1, foot: 1, r: 0.12, walk: 0.9, run: 4.0, fear: 3, look: 4, hop: false, eat: 'peck', rate: 1.8 },
   frog:   { w: 0.72, h: 0.55, foot: 1, r: 0.1, walk: 1.0, run: 2.8, fear: 1.9, look: 3, hop: true, eat: 'croak', rate: 1 },
 };
 
@@ -39,7 +42,8 @@ class Animal {
     this.tex.offset.set(i / this.atlas.cols, 0);
   }
   free(x, z) {
-    const w = this.sys.world;
+    const w = this.sys.world, b = this.opts.bounds;
+    if (b && (x < b[0] || x > b[1] || z < b[2] || z > b[3])) return false;
     if (x < PLAY.xmin + 0.6 || x > PLAY.xmax - 0.6 || z < PLAY.zmin + 0.6 || z > PLAY.zmax - 0.6) return false;
     return !w.blocked(x, z, this.sp.r);
   }
@@ -225,6 +229,14 @@ export class Animals {
       const a = Math.acos(THREE.MathUtils.clamp(x / (POND.rx + 0.8), -1, 1));
       add('frog', frog, POND.cx + Math.cos(a) * (POND.rx + 0.8), POND.cz + Math.sin(a) * (POND.rz + 0.8));
     });
+    // gia súc trong bãi chăn phía nam cánh đồng
+    const pasture = [19, 33.2, 10.9, 14.8];
+    const addF = (kind, atlas, x, z, s = 1) => this.list.push(new Animal(this, kind, atlas, x, z, s, { bounds: pasture }));
+    const sheepW = A.makeSheepAtlas('white'), sheepB = A.makeSheepAtlas('black'), cowH = A.makeCowAtlas('holstein'), cowB = A.makeCowAtlas('brown');
+    [[21.5, 12.6, sheepW], [23.4, 13.8, sheepW], [20.6, 14.2, sheepB]].forEach(([x, z, at]) => addF('sheep', at, x, z, 0.92));
+    addF('cow', cowH, 29.4, 12.4, 1); addF('cow', cowB, 31.8, 13.8, 0.95);
+    const hens = ['white', 'brown', 'red', 'white', 'brown'].map((k) => A.makeChickenAtlas(k));
+    [[25.4, 12.0], [26.6, 13.4], [24.6, 14.2], [27.2, 11.6], [26.0, 12.8]].forEach(([x, z], i) => addF('chicken', hens[i], x, z, 0.9));
     // cáo, sóc
     const fox = A.makeFoxAtlas(), sq = A.makeSquirrelAtlas();
     add('fox', fox, -6.2, 9.0, 1); add('fox', fox, 10.6, -4.6, 0.95);
