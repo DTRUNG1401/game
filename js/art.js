@@ -1178,42 +1178,63 @@ export function makeChickenAtlas(kind = 'white') {
 
 // Nhà sư ngồi thiền (view: 'front' | 'back' | 'side'); pal: màu áo
 export const MONK_PAL = {
-  saffron: ['#e0892a', '#f2a94a', '#a85a14'],
-  maroon: ['#9a3030', '#b84848', '#6a1c1c'],
+  saffron: ['#e0892a', '#f6b358', '#a85a14'],
+  maroon: ['#a23838', '#c85a5a', '#6a1c1c'],
   elder: ['#f1e6c8', '#fffaf0', '#b8a888'],
 };
 export function makeMonk(view = 'front', pal = 'saffron') {
-  const [c, x] = cv(24, 28);
-  const [b, l, d] = MONK_PAL[pal], skin = '#e8b98a', skinD = '#b8825a', skinL = '#f4cfa4', dark = '#2a1a12';
-  const gold = pal === 'elder' ? '#d8a830' : '#f0c850';
-  // chân khoanh
-  const leg = [[4, 16], [2, 20], [2, 20], [2, 20], [2, 20], [3, 18], [5, 14]];
-  leg.forEach(([x0, w], i) => { R(x, x0 + (view === 'side' ? 1 : 0), 20 + i, w, 1, i === 0 ? l : i > 4 ? d : b); });
-  if (view === 'side') { R(x, 2, 22, 5, 3, b); R(x, 2, 22, 5, 1, l); R(x, 6, 25, 14, 2, d); }
-  // thân
-  for (let i = 0; i < 10; i++) { const w = 10 + (i >> 1), x0 = 12 - (w >> 1) + (view === 'side' ? 1 : 0); R(x, x0, 10 + i, w, 1, b); R(x, x0, 10 + i, 2, 1, l); R(x, x0 + w - 2, 10 + i, 2, 1, d); }
-  if (view !== 'back') { line(x, 8, 11, 16, 19, gold, 1); line(x, 8, 12, 16, 20, d, 1); }
-  else R(x, 12, 11, 1, 9, d);
-  // tay & hai bàn tay chắp trong lòng
-  if (view === 'front') {
-    R(x, 5, 13, 3, 8, b); R(x, 5, 13, 1, 8, l); R(x, 16, 13, 3, 8, b); R(x, 18, 13, 1, 8, d);
-    R(x, 9, 19, 6, 3, skin); R(x, 9, 19, 6, 1, skinL); R(x, 10, 21, 4, 1, skinD);
-  } else if (view === 'side') {
-    R(x, 7, 14, 4, 5, b); R(x, 7, 14, 1, 5, l); R(x, 5, 18, 5, 2, skin); R(x, 5, 18, 5, 1, skinL);
+  const [c, x] = cv(32, 38);
+  const [b, l, d] = MONK_PAL[pal], skin = '#e8b98a', skinD = '#b8825a', skinL = '#f6d4aa', dark = '#2a1a12', brown = '#4a2e1c';
+  const gold = pal === 'elder' ? '#d8a830' : '#f0c850', elder = pal === 'elder';
+  const side = view === 'side', front = view === 'front';
+  const ox = side ? -2 : 0; // thân nghiêng lệch sang trái
+  // chân khoanh: hai đầu gối + nếp áo
+  [[6, 26], [4, 28], [2, 30], [2, 30], [2, 30], [2, 30], [3, 29], [5, 27], [8, 24]].forEach(([x0, w], i) => {
+    R(x, x0 + (side ? -1 : 0), 26 + i, w, 1, i === 0 ? l : i > 6 ? d : b);
+  });
+  R(x, 4, 28, 6, 1, l); R(x, 22, 28, 6, 1, l); R(x, 3, 31, 26, 1, d); R(x, 3, 32, 4, 1, d); R(x, 25, 32, 4, 1, d);
+  line(x, 10, 28, 15, 33, d, 1); line(x, 22, 28, 17, 33, d, 1);
+  if (front) { R(x, 10, 32, 5, 2, skin); R(x, 17, 32, 5, 2, skin); R(x, 10, 34, 5, 1, skinD); R(x, 17, 34, 5, 1, skinD); }
+  // thân áo
+  for (let i = 0; i < 13; i++) {
+    const w = (side ? 11 : 14) + (i > 8 ? 2 : 0), x0 = 16 - (w >> 1) + ox;
+    R(x, x0, 13 + i, w, 1, b); R(x, x0, 13 + i, 2, 1, l); R(x, x0 + w - 3, 13 + i, 3, 1, d);
+  }
+  if (front) {
+    for (let i = 0; i < 3; i++) R(x, 13 + i, 13 + i, 6 - 2 * i, 1, skinD); // cổ áo chữ V
+    line(x, 11, 14, 22, 25, gold, 1); line(x, 11, 15, 22, 26, d, 1);
+    for (const [bx, by] of [[12, 15], [12, 17], [14, 19], [17, 20], [19, 18], [20, 16]]) P(x, bx, by, brown); // chuỗi tràng hạt
+    // hai tay áo, hai bàn tay kết ấn trong lòng
+    R(x, 7, 14, 4, 11, b); R(x, 7, 14, 1, 11, l); R(x, 10, 14, 1, 11, d); R(x, 8, 23, 6, 3, b); R(x, 8, 23, 6, 1, l); R(x, 8, 25, 6, 1, d);
+    R(x, 21, 14, 4, 11, b); R(x, 21, 14, 1, 11, l); R(x, 24, 14, 1, 11, d); R(x, 18, 23, 6, 3, b); R(x, 18, 23, 6, 1, l); R(x, 18, 25, 6, 1, d);
+    R(x, 13, 25, 6, 3, skin); R(x, 13, 25, 6, 1, skinL); R(x, 14, 27, 4, 1, skinD); P(x, 15, 24, skinL); P(x, 16, 24, skinL);
+  } else if (side) {
+    R(x, 10, 14, 5, 10, b); R(x, 10, 14, 1, 10, l); R(x, 14, 14, 1, 10, d);
+    R(x, 6, 23, 8, 3, b); R(x, 6, 23, 8, 1, l); R(x, 4, 24, 4, 3, skin); R(x, 4, 24, 4, 1, skinL); R(x, 4, 26, 4, 1, skinD);
+    line(x, 10, 14, 19, 24, gold, 1);
   } else {
-    R(x, 5, 13, 3, 8, b); R(x, 16, 13, 3, 8, d);
+    R(x, 15, 14, 1, 12, d);
+    R(x, 7, 14, 4, 11, b); R(x, 7, 14, 1, 11, l); R(x, 10, 14, 1, 11, d); R(x, 21, 14, 4, 11, b); R(x, 21, 14, 1, 11, l); R(x, 24, 14, 1, 11, d);
+    R(x, 11, 20, 10, 1, d); R(x, 11, 21, 10, 1, l);
   }
   // cổ + đầu trọc
-  R(x, 10, 9, 5, 2, skinD);
-  const hx = view === 'side' ? 8 : 9;
-  [[1, 4], [0, 6], [0, 6], [0, 6], [0, 6], [0, 6], [0, 6], [1, 4]].forEach(([o, w], i) => { R(x, hx + o + (w === 4 ? 0 : 0), 2 + i, w, 1, skin); });
-  R(x, hx + 1, 2, 3, 1, skinL); R(x, hx, 3, 1, 5, skinL); R(x, hx + 5, 3, 1, 5, skinD);
-  if (view === 'front') {
-    R(x, hx + 1, 5, 2, 1, dark); R(x, hx + 4, 5, 2, 1, dark); P(x, hx + 3, 6, skinD); R(x, hx + 2, 8, 3, 1, '#a0523a');
-  } else if (view === 'side') {
-    R(x, hx + 1, 5, 2, 1, dark); P(x, hx - 1, 6, skin); P(x, hx - 1, 5, skinL); R(x, hx + 1, 8, 2, 1, '#a0523a');
+  R(x, 14 + ox, 12, 4, 1, skinD);
+  const hx = 11 + ox;
+  [[2, 6], [1, 8], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [1, 8], [2, 6]].forEach(([o, w], i) => R(x, hx + o, 2 + i, w, 1, skin));
+  R(x, hx + 2, 2, 3, 1, skinL); R(x, hx + 1, 3, 2, 1, skinL); R(x, hx, 4, 1, 6, skinL); R(x, hx + 9, 4, 1, 6, skinD); R(x, hx + 8, 3, 1, 1, skinD); R(x, hx + 7, 10, 2, 1, skinD);
+  if (front) {
+    R(x, hx - 1, 6, 1, 3, skin); R(x, hx + 10, 6, 1, 3, skinD);
+    R(x, hx + 1, 5, 3, 1, elder ? '#e8e8e4' : brown); R(x, hx + 6, 5, 3, 1, elder ? '#e8e8e4' : brown);
+    R(x, hx + 1, 7, 3, 1, dark); R(x, hx + 6, 7, 3, 1, dark);
+    P(x, hx + 5, 8, skinD); P(x, hx + 4, 9, skinD); R(x, hx + 3, 10, 4, 1, '#b0604a');
+    if (elder) { R(x, hx + 2, 11, 6, 1, '#f2f2ee'); R(x, hx + 3, 12, 4, 2, '#f2f2ee'); R(x, hx + 4, 14, 2, 1, '#d8d8d2'); }
+  } else if (side) {
+    R(x, hx + 5, 6, 2, 3, skinD); R(x, hx + 1, 5, 3, 1, elder ? '#e8e8e4' : brown); R(x, hx + 1, 7, 3, 1, dark);
+    R(x, hx - 1, 8, 1, 2, skin); P(x, hx - 1, 7, skinL); R(x, hx + 1, 10, 3, 1, '#b0604a');
+    if (elder) { R(x, hx, 11, 4, 3, '#f2f2ee'); }
   } else {
-    R(x, hx, 3, 6, 5, skinD); R(x, hx + 1, 2, 4, 1, skin); R(x, hx + 1, 3, 3, 1, skinL);
+    R(x, hx, 6, 10, 4, skinD); R(x, hx + 1, 4, 6, 2, skin); R(x, hx - 1, 6, 1, 3, skin); R(x, hx + 10, 6, 1, 3, skinD);
   }
+  outline(x, 0, 0, 32, 38, '#1a1220');
   return tex(c);
 }

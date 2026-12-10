@@ -224,6 +224,7 @@ export class World {
     this.scene = scene;
     this.colliders = [];        // vòng tròn chặn đường {x, z, r}
     this.tintables = [];        // sprite chịu ánh lửa trại
+    this.monks = [];
     this.sway = [];             // cây đung đưa nhẹ
     this.windU = { heroS: { value: new THREE.Vector3(-9999, -9999, 0) }, heroR: { value: 100 }, fade: { value: 8 }, time: { value: 0 }, hero: { value: new THREE.Vector3(999, 0, 999) } };
     this.houses = []; this.postGlows = [];
@@ -623,13 +624,14 @@ export class World {
     const NM = 8;
     for (let i = 0; i < NM; i++) {
       const a = (i / NM) * Math.PI * 2 + Math.PI / NM, sn = Math.sin(a), cs = Math.cos(a);
-      const x = cx + cs * 2.6, z = cz + sn * 2.2;
+      const x = cx + cs * 3.0, z = cz + sn * 2.5;
       const view = sn < -0.5 ? 'front' : sn > 0.5 ? 'back' : 'side';
-      place(A.makeMonk(view, i % 2 ? 'maroon' : 'saffron'), 1.2, 1.4, x, z, { r: 0.32, shadow: 1.0, dy: -0.12, flip: view === 'side' ? (cs > 0 ? 1 : -1) : 1 });
+      const mk = place(A.makeMonk(view, i % 2 ? 'maroon' : 'saffron'), 1.6, 1.9, x, z, { r: 0.32, shadow: 1.0, dy: -0.12, flip: view === 'side' ? (cs > 0 ? 1 : -1) : 1 });
+      mk.userData.ph = i * 0.9; this.monks.push(mk);
     }
-    place(A.makeMonk('front', 'elder'), 1.5, 1.75, cx, cz - 0.1, { r: 0.4, shadow: 1.3, dy: -0.12 });
+    const eld = place(A.makeMonk('front', 'elder'), 2.0, 2.4, cx, cz - 0.1, { r: 0.45, shadow: 1.6, dy: -0.12 }); eld.userData.ph = 0; this.monks.push(eld);
     const halo = this.sprite(A.makeGlow('rgba(255,235,170,1)', 'rgba(255,205,120,0.4)'), 4.2, 4.2, { additive: true });
-    halo.material.opacity = 0.42; halo.position.set(cx, groundY(cx, cz) + 1.0, cz - 0.05); halo.rotation.x = -PITCH; scene.add(halo);
+    halo.material.opacity = 0.25; halo.position.set(cx, groundY(cx, cz) + 1.0, cz - 0.05); halo.rotation.x = -PITCH; scene.add(halo);
     const lone = this.sprite(this.treeTex[1], 3.4 * 1.5, 5.1 * 1.5); lone.position.set(-33.2, groundY(-33.2, -6.5), -6.5); lone.userData.phase = 2; scene.add(lone); this.sway.push(lone);
     this.circle(-33.2, -6.5, 0.8); this.blobShadow(-33.2, -6.3, 2.8);
     const lone2 = this.sprite(this.treeTex[0], 3.4 * 1.3, 5.1 * 1.3); lone2.position.set(-21.4, groundY(-21.4, -8.2), -8.2); lone2.userData.phase = 4; scene.add(lone2); this.sway.push(lone2);
@@ -793,6 +795,7 @@ export class World {
     if (Math.random() < dt * 4) this.smoke.emit({ x: FIRE.x, y: 1.4, z: FIRE.z - 0.1, vx: 0.15, vy: 0.6, vz: -0.05, life: 3, s0: 0.5, s1: 1.8, c0: [0.62, 0.62, 0.6, 0.16], c1: [0.7, 0.7, 0.68, 0] });
     this.ember.update(dt); this.smoke.update(dt);
     // cây đung đưa, nắng lay động, bóng lá trôi
+    for (const m of this.monks) m.scale.y = 1 + Math.sin(t * 1.3 + m.userData.ph) * 0.022;
     for (const s of this.sway) s.rotation.z = Math.sin(t * 0.8 + s.userData.phase) * 0.012;
     for (const r of this.rays) r.material.opacity = 0.07 + 0.05 * Math.sin(t * 0.5 + r.userData.phase);
     this.dapple.offset.set(t * 0.004, t * 0.002);
