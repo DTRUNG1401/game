@@ -430,9 +430,9 @@ export class World {
   // --- Bụi, cỏ, hoa, đá, khúc gỗ, đèn
   buildProps() {
     const scene = this.scene, rnd = A.rng(777);
-    const inst = (texture, w, h, positions, scl = [0.8, 1.2], windAmp = 0.16) => {
+    const inst = (texture, w, h, positions, scl = [0.8, 1.2], windAmp = 0.16, push = 0.45) => {
       const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0);
-      const m = this.wind(new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN }), windAmp);
+      const m = this.wind(new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN }), windAmp, push);
       const im = new THREE.InstancedMesh(g, m, positions.length); const d = new THREE.Object3D();
       positions.forEach(([x, z], i) => {
         const s = scl[0] + rnd() * (scl[1] - scl[0]);
@@ -481,8 +481,8 @@ export class World {
     // sỏi nhỏ rải rác (không cản đường)
     const pebbles = [];
     for (let i = 0; i < 140; i++) { const x = PLAY.xmin + 1 + rnd() * (PLAY.xmax - PLAY.xmin - 2), z = PLAY.zmin + 1 + rnd() * (PLAY.zmax - PLAY.zmin - 2); if (inEllipse(x, z, POND, 1.1) < 1 || farmPlot(x, z) >= 0 || nearHouse(x, z)) continue; pebbles.push([x, z]); }
-    inst(A.makeRock(21, 14, 10, false), 0.7, 0.5, pebbles.slice(0, 70), [0.6, 1.2], 0);
-    inst(A.makeRock(22, 12, 9, true), 0.6, 0.45, pebbles.slice(70), [0.6, 1.2], 0);
+    inst(A.makeRock(21, 14, 10, false), 0.7, 0.5, pebbles.slice(0, 70), [0.6, 1.2], 0, 0);
+    inst(A.makeRock(22, 12, 9, true), 0.6, 0.45, pebbles.slice(70), [0.6, 1.2], 0, 0);
 
     // Khúc gỗ làm ghế quanh lửa
     const bark = A.makeBark(), ring = A.makeBarrelRing();
