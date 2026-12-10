@@ -29,7 +29,7 @@ export class Hero {
     this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy; this.cd = [0, 0, 0, 0];
     this.state = 'free'; this.lock = 0; this.iframes = 0; this.invuln = false; this.lift = 0; this.flashT = 0;
     this.combo = { i: 0, window: 0, swing: null, queued: false };
-    this.dash = null; this.fly = null; this.fx = []; this.timers = []; this.walkT = 0; this.moving = false;
+    this.dash = null; this.fly = null; this.fx = []; this.timers = []; this.walkT = 0; this.moving = false; this.runK = 0; this.combatK = 0; this.combatT = 0; this.speedK = 0; this.moveDir = { x: 0, z: 0 }; this.lastStep = 0;
     this.buildVisual();
   }
 
@@ -72,13 +72,31 @@ export class Hero {
     const L = this.lift, p = this.pos, f = this.face;
     if (Math.abs(f.x) > 0.2) this.flip = f.x < 0 ? -1 : 1;
     this.char.scale.x = this.flip;               // quay trái: lật cả hai lớp quanh điểm chân
-    const bob = this.moving ? Math.abs(Math.sin(this.walkT * 12)) * 0.06 : Math.sin(performance.now() / 380) * 0.012;
+    // ---- Chuyển động: chạy, tư thế chiến đấu, lao tới khi chém
+    const now = performance.now() / 1000, sw = this.combo.swing;
+    this.runK += ((this.moving ? this.speedK : 0) - this.runK) * Math.min(1, dt * 12);
+    this.combatK += ((this.combatT > 0 ? 1 : 0) - this.combatK) * Math.min(1, dt * 8);
+    const ph = this.walkT * 11, step = Math.sin(ph), hop = Math.abs(step);
+    const attack = sw ? Math.sin(Math.min(1, sw.t / 0.25) * Math.PI) : 0;           // 0..1..0 trong nhát chém
+    const mx = this.moving ? this.moveDir.x : 0;
+    const bob = hop * 0.1 * this.runK                                                 // nhún theo nhịp bước
+      + Math.abs(Math.sin(now * 9)) * 0.035 * this.combatK * (1 - this.runK)          // nảy chân khi sẵn sàng đánh
+      + Math.sin(now * 2.6) * 0.012 * (1 - this.combatK) * (1 - this.runK);           // thở khi đứng yên
     this.up.position.set(p.x, L * 1.8 + bob, p.z); this.up.scale.setScalar(1 + 0.2 * L);
+    // nghiêng người về hướng chạy, lắc nhẹ theo bước, ngả tới trước khi chém (đã nhân flip để luôn ngả về phía trước)
+    this.char.rotation.z = -mx * 0.14 * this.runK - step * 0.05 * this.runK - this.flip * attack * 0.18;
+    this.char.position.x = this.flip * attack * 0.22;
+    const sq = 1 + (hop - 0.5) * 0.07 * this.runK - attack * 0.04;                    // co giãn: chạm đất thì bè ra
+    this.char.scale.set(this.flip / sq, sq, 1);
     V.setOrder(this.up, V.depthOrder(p.z));      // xếp trước/sau theo vị trí chân
-    this.shadow.position.set(p.x, 0, p.z); this.shadow.scale.setScalar(1 - 0.25 * L); this.shadow.material.opacity = 0.35 - 0.15 * L;
+    // bụi dưới chân mỗi khi chạm đất
+    const stepIdx = Math.floor(ph / Math.PI);
+    if (this.moving && stepIdx !== this.lastStep) { this.lastStep = stepIdx; this.ctx.particles.emit({ x: p.x - this.face.x * 0.15, z: p.z - this.face.z * 0.15 + 0.05, vx: -this.face.x * 0.6 + rand(-0.3, 0.3), vz: -this.face.z * 0.6 + rand(-0.3, 0.3), life: 0.35, s0: 0.2, s1: 0, c0: [0.8, 0.72, 0.55, 0.5], c1: [0.8, 0.72, 0.55, 0], drag: 3 }); }
+    this.shadow.position.set(p.x, 0, p.z); this.shadow.scale.setScalar((1 - 0.25 * L) * (1 - bob * 0.8)); this.shadow.material.opacity = 0.35 - 0.15 * L;
     this.aura.position.set(p.x, 0, p.z); this.orb.position.set(p.x, 0, p.z);
     // Chém: chỉ xoay lớp tay quanh vai, 0 -> -60 (giơ) -> 80 (chém) -> 0 độ trong 0,25 giây
-    const s = this.combo.swing, deg = s ? swingAngle(s.t) : 0;
+    // Tay cầm kiếm: khi không chém thì đung đưa theo bước chạy, giơ cao hơn khi đang chiến đấu
+    const s = this.combo.swing, idleDeg = this.runK * (-12 + step * 16) + this.combatK * -22 + Math.sin(now * 2.6) * 3, deg = s ? swingAngle(s.t) : idleDeg;
     this.pivot.rotation.z = (-deg * Math.PI) / 180;
     this.up.visible = !this.dash; this.orb.visible = !!this.dash;
     const as = this.aimSel; this.aimG.visible = !!as && this.state === 'free';
@@ -146,7 +164,7 @@ export class Hero {
   setAim(i, dir) { this.aimSel = dir ? { i, dir } : null; }
 
   useSkill(i, aim = { mode: 'key' }) {
-    this.aimReq = aim;
+    this.aimReq = aim; this.combatT = 1.5;   // vào tư thế chiến đấu
     if (this.hp <= 0) return false;
     if (i === 0) return this.slashSkill();
     if (this.state !== 'free' || this.lock > 0 || this.cd[i] > 0) return false;
@@ -292,6 +310,7 @@ export class Hero {
   // ------------------------------------------------------------------ Cập nhật mỗi khung hình
   update(dt, ui) {
     for (let i = 0; i < 4; i++) this.cd[i] = Math.max(0, this.cd[i] - dt);
+    this.combatT = Math.max(0, this.combatT - dt);
     this.lock = Math.max(0, this.lock - dt); this.iframes = Math.max(0, this.iframes - dt); this.flashT = Math.max(0, this.flashT - dt);
     if (TRAINING.enabled) this.energy = Math.min(this.stats.maxEnergy, this.energy + TRAINING.energyRegen * dt);
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
@@ -316,7 +335,7 @@ export class Hero {
       const m = ui.move();
       if (Math.hypot(m.x, m.z) > 0.2) {
         const sp = this.stats.speed * dt; this.tryMove(m.x * sp, m.z * sp); // m dài 0..1: cần ảo nghiêng ít thì đi chậm
-        this.setFace(m); this.moving = true; this.walkT += dt;
+        this.setFace(m); this.moving = true; this.speedK = Math.min(1, Math.hypot(m.x, m.z)); this.moveDir = { x: this.face.x, z: this.face.z }; this.walkT += dt * (0.6 + 0.6 * this.speedK);
       }
     }
     for (let i = this.fx.length - 1; i >= 0; i--) if (!this.fx[i](dt)) this.fx.splice(i, 1);
