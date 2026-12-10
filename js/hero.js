@@ -86,8 +86,12 @@ export class Hero {
   face2(a) { this.face = { x: a.x, z: a.z }; if (Math.abs(a.x) > 0.15) this.flip = a.x < 0 ? -1 : 1; }
   tryMove(dx, dz) {
     const w = this.world;
-    if (!w.blocked(this.pos.x + dx, this.pos.z, 0.32)) this.pos.x += dx;
-    if (!w.blocked(this.pos.x, this.pos.z + dz, 0.32)) this.pos.z += dz;
+    const R = 0.32, ox = this.pos.x, oz = this.pos.z;
+    if (!w.blocked(ox + dx, oz, R, false)) this.pos.x += dx;
+    if (!w.blocked(this.pos.x, oz + dz, R, false)) this.pos.z += dz;
+    w.pushOut(this.pos, R);
+    // nếu đẩy ra lại rơi vào ao/biên thì quay về chỗ cũ
+    if (w.blocked(this.pos.x, this.pos.z, R)) { this.pos.x = ox; this.pos.z = oz; }
   }
   groundPoint(x, z, y = 0) { return new THREE.Vector3(x, groundY(x, z) + y, z); }
 

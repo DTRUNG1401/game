@@ -375,7 +375,7 @@ export class World {
     const bushes = [[-8, 3.6], [-6.6, 6.8], [3.6, 7.2], [7.2, 6.2], [13, 1], [-14, 1], [-2.5, -3.4], [9.8, -4.4], [-8.8, -4.6], [14.8, -1.4], [-4, 9.2], [1.8, -5.2]];
     bushes.forEach(([x, z], i) => {
       const s = 0.8 + rnd() * 0.4, b = this.sprite(bushTex[i % 3], 1.6 * s, 1.1 * s);
-      b.position.set(x, 0, z); scene.add(b); this.circle(x, z, 0.55 * s); this.blobShadow(x, z + 0.1, 0.9 * s);
+      b.position.set(x, 0, z); scene.add(b); this.blobShadow(x, z + 0.1, 0.9 * s); // bụi cây: đi xuyên qua được
     });
 
     // Tảng đá (low-poly, rêu phủ trên)
@@ -487,12 +487,24 @@ export class World {
   }
 
   // --- Va chạm
-  blocked(x, z, r = 0.3) {
+  blocked(x, z, r = 0.3, circles = true) {
     if (x < PLAY.xmin || x > PLAY.xmax || z < PLAY.zmin || z > PLAY.zmax) return true;
     if (inEllipse(x, z, POND, 0) < 1 && !onBridge(x, z)) return true;
     if (inEllipse(x, z, POND, 0.35) < 1 && !onBridge(x, z) && !(Math.abs(z - BRIDGE.z) < BRIDGE.hw + 0.3 && Math.abs(x) < BRIDGE.half + 0.3)) return true;
-    for (const c of this.colliders) { const rr = c.r + r; if ((c.x - x) ** 2 + (c.z - z) ** 2 < rr * rr) return true; }
+    if (circles) for (const c of this.colliders) { const rr = c.r + r; if ((c.x - x) ** 2 + (c.z - z) ** 2 < rr * rr) return true; }
     return false;
+  }
+
+  // Đẩy điểm ra khỏi các vật cản tròn (gỗ, cây, đá...) để nhân vật trượt dọc theo vật thay vì bị kẹt
+  pushOut(p, r = 0.3) {
+    for (let it = 0; it < 3; it++) {
+      for (const c of this.colliders) {
+        const dx = p.x - c.x, dz = p.z - c.z, rr = c.r + r, d2 = dx * dx + dz * dz;
+        if (d2 >= rr * rr) continue;
+        const d = Math.sqrt(d2) || 0.0001;
+        p.x = c.x + (dx / d) * rr; p.z = c.z + (dz / d) * rr;
+      }
+    }
   }
 
   // --- Cập nhật mỗi khung hình
