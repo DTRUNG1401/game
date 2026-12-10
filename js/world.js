@@ -619,16 +619,21 @@ export class World {
 
     // đồi phía tây: vòng đá cổ, cây cô độc, đá, hoa
     const cx = -27.2, cz = -2.4;
+    // nhà sư ngồi thiền thành vòng quanh vị trưởng lão ở giữa
     const NM = 8;
     for (let i = 0; i < NM; i++) {
-      const a = (i / NM) * Math.PI * 2 + Math.PI / NM, x = cx + Math.cos(a) * 3.0, z = cz + Math.sin(a) * 2.5, tall = i % 2 ? 0.9 : 1.1;
-      place(A.makeMenhir(i + 1), 0.98 * tall, 2.05 * tall, x, z, { r: 0.42, shadow: 1.1, flip: i % 2 ? -1 : 1 });
+      const a = (i / NM) * Math.PI * 2 + Math.PI / NM, sn = Math.sin(a), cs = Math.cos(a);
+      const x = cx + cs * 2.6, z = cz + sn * 2.2;
+      const view = sn < -0.5 ? 'front' : sn > 0.5 ? 'back' : 'side';
+      place(A.makeMonk(view, i % 2 ? 'maroon' : 'saffron'), 1.2, 1.4, x, z, { r: 0.32, shadow: 1.0, dy: -0.12, flip: view === 'side' ? (cs > 0 ? 1 : -1) : 1 });
     }
-    place(A.makeMenhir(9), 1.25, 2.6, cx, cz - 0.1, { r: 0.48, shadow: 1.15 });
-    const lone = this.sprite(this.treeTex[1], 3.4 * 1.5, 5.1 * 1.5); lone.position.set(-29.4, groundY(-29.4, 7.4), 7.4); lone.userData.phase = 2; scene.add(lone); this.sway.push(lone);
-    this.circle(-29.4, 7.4, 0.8); this.blobShadow(-29.4, 7.6, 2.8);
-    const lone2 = this.sprite(this.treeTex[0], 3.4 * 1.3, 5.1 * 1.3); lone2.position.set(-23.4, groundY(-23.4, 11), 11); lone2.userData.phase = 4; scene.add(lone2); this.sway.push(lone2);
-    this.circle(-23.4, 11, 0.7); this.blobShadow(-23.4, 11.2, 2.4);
+    place(A.makeMonk('front', 'elder'), 1.5, 1.75, cx, cz - 0.1, { r: 0.4, shadow: 1.3, dy: -0.12 });
+    const halo = this.sprite(A.makeGlow('rgba(255,235,170,1)', 'rgba(255,205,120,0.4)'), 4.2, 4.2, { additive: true });
+    halo.material.opacity = 0.42; halo.position.set(cx, groundY(cx, cz) + 1.0, cz - 0.05); halo.rotation.x = -PITCH; scene.add(halo);
+    const lone = this.sprite(this.treeTex[1], 3.4 * 1.5, 5.1 * 1.5); lone.position.set(-33.2, groundY(-33.2, -6.5), -6.5); lone.userData.phase = 2; scene.add(lone); this.sway.push(lone);
+    this.circle(-33.2, -6.5, 0.8); this.blobShadow(-33.2, -6.3, 2.8);
+    const lone2 = this.sprite(this.treeTex[0], 3.4 * 1.3, 5.1 * 1.3); lone2.position.set(-21.4, groundY(-21.4, -8.2), -8.2); lone2.userData.phase = 4; scene.add(lone2); this.sway.push(lone2);
+    this.circle(-21.4, -8.2, 0.7); this.blobShadow(-21.4, -8.0, 2.4);
     place(A.makeStump(), 1.0, 0.9, -24.8, 3.6, { r: 0.4, shadow: 0.6 }); place(A.makeStump(), 1.0, 0.9, -30.4, -5.2, { r: 0.4, shadow: 0.6 });
     place(A.makeBarrel(), 1.0, 1.2, -25.6, -4.6, { r: 0.38, shadow: 0.6 });
   }

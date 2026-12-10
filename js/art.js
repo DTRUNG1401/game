@@ -1175,3 +1175,45 @@ export function makeChickenAtlas(kind = 'white') {
     R(c, hx + 1, hy - 2, 3, 2, '#e03a2a'); P(c, hx + 5, hy + 3, '#e03a2a'); P(c, hx + 5, hy + 4, '#e03a2a');   // mào + yếm
   }, '#2a1c14');
 }
+
+// Nhà sư ngồi thiền (view: 'front' | 'back' | 'side'); pal: màu áo
+export const MONK_PAL = {
+  saffron: ['#e0892a', '#f2a94a', '#a85a14'],
+  maroon: ['#9a3030', '#b84848', '#6a1c1c'],
+  elder: ['#f1e6c8', '#fffaf0', '#b8a888'],
+};
+export function makeMonk(view = 'front', pal = 'saffron') {
+  const [c, x] = cv(24, 28);
+  const [b, l, d] = MONK_PAL[pal], skin = '#e8b98a', skinD = '#b8825a', skinL = '#f4cfa4', dark = '#2a1a12';
+  const gold = pal === 'elder' ? '#d8a830' : '#f0c850';
+  // chân khoanh
+  const leg = [[4, 16], [2, 20], [2, 20], [2, 20], [2, 20], [3, 18], [5, 14]];
+  leg.forEach(([x0, w], i) => { R(x, x0 + (view === 'side' ? 1 : 0), 20 + i, w, 1, i === 0 ? l : i > 4 ? d : b); });
+  if (view === 'side') { R(x, 2, 22, 5, 3, b); R(x, 2, 22, 5, 1, l); R(x, 6, 25, 14, 2, d); }
+  // thân
+  for (let i = 0; i < 10; i++) { const w = 10 + (i >> 1), x0 = 12 - (w >> 1) + (view === 'side' ? 1 : 0); R(x, x0, 10 + i, w, 1, b); R(x, x0, 10 + i, 2, 1, l); R(x, x0 + w - 2, 10 + i, 2, 1, d); }
+  if (view !== 'back') { line(x, 8, 11, 16, 19, gold, 1); line(x, 8, 12, 16, 20, d, 1); }
+  else R(x, 12, 11, 1, 9, d);
+  // tay & hai bàn tay chắp trong lòng
+  if (view === 'front') {
+    R(x, 5, 13, 3, 8, b); R(x, 5, 13, 1, 8, l); R(x, 16, 13, 3, 8, b); R(x, 18, 13, 1, 8, d);
+    R(x, 9, 19, 6, 3, skin); R(x, 9, 19, 6, 1, skinL); R(x, 10, 21, 4, 1, skinD);
+  } else if (view === 'side') {
+    R(x, 7, 14, 4, 5, b); R(x, 7, 14, 1, 5, l); R(x, 5, 18, 5, 2, skin); R(x, 5, 18, 5, 1, skinL);
+  } else {
+    R(x, 5, 13, 3, 8, b); R(x, 16, 13, 3, 8, d);
+  }
+  // cổ + đầu trọc
+  R(x, 10, 9, 5, 2, skinD);
+  const hx = view === 'side' ? 8 : 9;
+  [[1, 4], [0, 6], [0, 6], [0, 6], [0, 6], [0, 6], [0, 6], [1, 4]].forEach(([o, w], i) => { R(x, hx + o + (w === 4 ? 0 : 0), 2 + i, w, 1, skin); });
+  R(x, hx + 1, 2, 3, 1, skinL); R(x, hx, 3, 1, 5, skinL); R(x, hx + 5, 3, 1, 5, skinD);
+  if (view === 'front') {
+    R(x, hx + 1, 5, 2, 1, dark); R(x, hx + 4, 5, 2, 1, dark); P(x, hx + 3, 6, skinD); R(x, hx + 2, 8, 3, 1, '#a0523a');
+  } else if (view === 'side') {
+    R(x, hx + 1, 5, 2, 1, dark); P(x, hx - 1, 6, skin); P(x, hx - 1, 5, skinL); R(x, hx + 1, 8, 2, 1, '#a0523a');
+  } else {
+    R(x, hx, 3, 6, 5, skinD); R(x, hx + 1, 2, 4, 1, skin); R(x, hx + 1, 3, 3, 1, skinL);
+  }
+  return tex(c);
+}
