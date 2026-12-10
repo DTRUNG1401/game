@@ -1,6 +1,8 @@
 /* Nhân vật Aric (Kiếm sĩ Lửa): di chuyển, 4 kỹ năng, hình nộm tập bắn, hiệu ứng chiêu thức. */
 import * as THREE from '../lib/three.module.min.js';
 import * as A from './art.js';
+import * as H from './heroart.js';
+import * as F from './fxart.js';
 import { TILT, PITCH, DUMMY_SPOTS, groundY, PLAY } from './world.js';
 import { Particles } from './fx.js';
 
@@ -14,6 +16,7 @@ export const SKILLS = [
 const SPEED = 4.4;
 const SUN = new THREE.Color(1.0, 0.96, 0.86);
 const rand = (a, b) => a + Math.random() * (b - a);
+const SIN_P = Math.sin(PITCH), COS_P = Math.cos(PITCH);
 
 const world_flames = (hero) => hero.world.flameTex;
 
@@ -29,11 +32,11 @@ export class Hero {
     this.timers = []; this.fx = []; this.projectiles = []; this.dashState = null; this.ultState = null; this.ghostT = 0;
     this.dummies = [];
 
-    // Sprite nhân vật (atlas 6 tư thế x 3 hướng)
-    this.atlas = A.makeHeroAtlas();
-    const w = A.FW / A.PPU, h = A.FH / A.PPU;
+    // Sprite nhân vật (atlas 12 tư thế x 3 hướng, vẽ chi tiết hơn thế giới: 24 điểm ảnh / đơn vị)
+    this.atlas = H.makeHeroAtlas();
+    const w = H.HFW / H.HPPU, h = H.HFH / H.HPPU;
     const g = new THREE.PlaneGeometry(w, h);
-    g.translate(0, h / 2 - 3 / A.PPU, 0);
+    g.translate(0, h / 2 - H.HFOOT / H.HPPU, 0);
     this.geo = g;
     this.mat = new THREE.MeshBasicMaterial({ map: this.atlas.tex, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN.clone().multiplyScalar(0.8) });
     this.mesh = new THREE.Mesh(g, this.mat);
@@ -45,12 +48,12 @@ export class Hero {
 
     // Texture dùng chung cho hiệu ứng
     this.t = {
-      glow: A.makeGlow(), crescent: A.makeCrescent(), ring: A.makeRing(), rune: A.makeRune(), pillar: A.makePillar(),
-      fireball: A.makeFireball(), shadow: A.makeShadow(),
+      glow: A.makeGlow(), ring: A.makeRing(), pillar: A.makePillar(), shadow: A.makeShadow(),
+      slash: F.makeSlashWave(), star: F.makeStarburst(), streak: F.makeStreak(), comet: F.makeComet(), rune: F.makeRune2(), phoenix: F.makePhoenix(),
     };
     this.quad = new THREE.PlaneGeometry(1, 1);
-    this.sparks = new Particles(scene, 600, true);
-    this.dust = new Particles(scene, 200, false);
+    this.sparks = new Particles(scene, 1600, true);
+    this.dust = new Particles(scene, 320, false);
     this.fbLight = new THREE.PointLight(0xff8a3a, 0, 9, 1.4); scene.add(this.fbLight);
     this.burstLight = new THREE.PointLight(0xffa040, 0, 16, 1.2); scene.add(this.burstLight);
     this.burstT = 0; this.burstPeak = 0;
@@ -70,12 +73,19 @@ export class Hero {
     this.energy = 0.35; this.emberT = 0;
     this.maxEn = 100; this.en = 100;
     this.maxHp = 100; this.hp = 100; this.invuln = 0; this.sinceHit = 99; this.dead = false; this.deadT = 0;
+
+    // Ánh kiếm: ba quầng sáng dọc lưỡi + viên sáng ở mũi kiếm (tích lực khi niệm chiêu)
+    this.bladeGlows = [0.18, 0.5, 0.85].map(() => this.spr(this.t.glow, 1, 1, 0xff9a45, 0));
+    this.orb = this.spr(this.t.glow, 1, 1, 0xffd490, 0);
+    this.ghosts = []; this.hot = 0; this.lastTip = null; this.flameT = 0; this.chargeT = 0;
+    this.row = 1; this.col = 0;
     this.setFrame(1, 0);
   }
 
   // ------------------------------------------------------------------ Tiện ích
   setFrame(row, col) {
     const { tex, cols, rows } = this.atlas;
+    this.row = row; this.col = col;
     tex.repeat.set(1 / cols, 1 / rows);
     tex.offset.set(col / cols, 1 - (row + 1) / rows);
   }
@@ -138,6 +148,41 @@ export class Hero {
   }
   dispose(m) { this.scene.remove(m); m.material.dispose(); }
 
+  // Sprite cộng sáng hướng về camera: grp đặt vị trí, m xoay trong mặt phẳng nhìn (theo hướng bay)
+  spr(texture, w, h, color, opacity = 1) {
+    const grp = new THREE.Group(); grp.rotation.x = -PITCH;
+    const m = new THREE.Mesh(this.quad, new THREE.MeshBasicMaterial({
+      map: texture, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false,
+    }));
+    m.renderOrder = 20; m.scale.set(w, h, 1); grp.add(m); this.scene.add(grp);
+    return { grp, m };
+  }
+  kill(s) { this.scene.remove(s.grp); s.m.material.dispose(); }
+  // Góc trên màn hình của một hướng đi trên mặt đất / một vector bất kỳ trong thế giới
+  screenAng(dx, dz) { return Math.atan2(-dz * SIN_P, dx); }
+  scr(dx, dy, dz) { return [dx, dy * COS_P - dz * SIN_P]; }
+  // Chớp sáng phình to rồi tan
+  pop(tx, x, y, z, s0, s1, color, dur, op = 1, rot = 0) {
+    const s = this.spr(tx, s0, s0, color, op); s.grp.position.set(x, y, z); s.m.rotation.z = rot; let t = 0;
+    this.addFx((dt) => {
+      t += dt; const k = t / dur; if (k >= 1) { this.kill(s); return false; }
+      s.m.scale.setScalar(s0 + (s1 - s0) * (1 - (1 - k) * (1 - k))); s.m.material.opacity = op * (1 - k * k); return true;
+    });
+    return s;
+  }
+  star(x, y, z, size, dur = 0.22, color = 0xfff0c0) { return this.pop(this.t.star, x, y, z, size * 0.55, size, color, dur, 1, Math.random() * 6.28); }
+  // Vệt sáng mảnh (tia gió / vệt chém), đầu ở bên phải của texture
+  streak(x, y, z, ang, len, wid, color, dur, op = 0.9) {
+    const s = this.spr(this.t.streak, len, wid, color, op); s.grp.position.set(x, y, z); s.m.rotation.z = ang; let t = 0;
+    this.addFx((dt) => { t += dt; const k = t / dur; if (k >= 1) { this.kill(s); return false; } s.m.material.opacity = op * (1 - k); s.m.scale.x = len * (1 - 0.3 * k); return true; });
+  }
+  // Vị trí chuôi và mũi kiếm trong thế giới, đúng theo khung hình đang hiển thị (kể cả khi lật hướng)
+  swordPts() {
+    const m = H.HERO_META[this.row][this.col];
+    const P = (px, py) => this.mesh.localToWorld(new THREE.Vector3((px - H.HFW / 2) / H.HPPU, (H.GY - py) / H.HPPU, 0.04));
+    return { base: P(m.bx, m.by), tip: P(m.tx, m.ty) };
+  }
+
   // ------------------------------------------------------------------ Kỹ năng
   useSkill(i, ui) {
     if (this.dead || this.cd[i] > 0 || this.lock > 0 || this.ultState) return false;
@@ -148,7 +193,7 @@ export class Hero {
     return true;
   }
 
-  // 1) Chém Nguyệt
+  // 1) Chém Nguyệt: kiếm vung một đường sáng, bắn ra sóng chém hình trăng khuyết
   slash() {
     const a = this.aim(3.4, 70); this.face2(a);
     this.setPose('slash', 0.34); this.lock = 0.34; this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 3.5);
@@ -162,63 +207,79 @@ export class Hero {
         const cos = (dx * a.x + dz * a.z) / Math.max(dist, 0.001);
         if (cos < Math.cos(THREE.MathUtils.degToRad(80)) && dist > 0.9) continue;
         d.hit(Math.round(rand(16, 22)), a.x, a.z, 1.4); hit++;
-        this.burst(d.x, 1.0, d.z, 14, [1, 0.9, 0.5, 1], [1, 0.4, 0.1, 0], 4.5);
+        this.burst(d.x, 1.0, d.z, 18, [1, 0.95, 0.6, 1], [1, 0.4, 0.1, 0], 5);
+        this.star(d.x, 1.15, d.z, 2.3, 0.24);
       }
       if (hit) { this.hooks.hitstop(0.06); this.hooks.shake(0.07); }
     });
-    // Vệt chém hình trăng khuyết (hướng về camera)
-    const ang = Math.atan2(-a.z * 0.65, a.x);
-    const mk = (size, color, op, delay) => {
-      const grp = new THREE.Group(); const m = this.billboard(this.t.crescent, size, color, 0);
-      grp.add(m); grp.rotation.x = -PITCH;
-      grp.position.set(this.pos.x + a.x * 1.15, groundY(this.pos.x, this.pos.z) + 0.95 + a.z * 0.15 * -0.5, this.pos.z + a.z * 1.15);
-      this.scene.add(grp); let t = -delay;
+    this.later(0.06, () => this.slashWave(origin, a));
+  }
+  slashWave(o, a) {
+    const y0 = groundY(o.x, o.z) + 1.0, ang = this.screenAng(a.x, a.z);
+    const mk = (w, color, op, delay, spd, rot0) => {
+      const s = this.spr(this.t.slash, w, w, color, 0); s.m.rotation.z = ang; let t = -delay;
       this.addFx((dt) => {
         t += dt; if (t < 0) return true;
-        const k = t / 0.26; if (k >= 1) { this.scene.remove(grp); m.material.dispose(); return false; }
-        const s = size * (0.62 + 0.7 * Math.sin(k * Math.PI * 0.5));
-        m.scale.set(s, s, 1); m.rotation.z = ang + (0.55 - 1.1 * k);
-        m.material.opacity = op * (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8);
+        const k = t / 0.36; if (k >= 1) { this.kill(s); return false; }
+        const d = 0.8 + spd * t;
+        s.grp.position.set(o.x + a.x * d, y0, o.z + a.z * d);
+        const sc = 0.72 + 0.46 * Math.sin(Math.min(1, k * 1.5) * Math.PI * 0.5);
+        s.m.scale.set(w * sc, w * sc * 0.92, 1); s.m.rotation.z = ang + rot0 * (1 - k);
+        s.m.material.opacity = op * (k < 0.12 ? k / 0.12 : Math.pow(1 - (k - 0.12) / 0.88, 1.3));
         return true;
       });
     };
-    mk(3.5, 0xffc27a, 1, 0); mk(4.3, 0xff7a3a, 0.6, 0.04);
+    mk(5.2, 0xffffff, 1, 0, 6.2, 0.3); mk(6.4, 0xff8a3a, 0.75, 0.04, 5.6, 0.2);
+    // tia lửa bắn theo hướng chém
+    for (let i = 0; i < 26; i++) {
+      const sp = rand(3, 8), sd = rand(-0.5, 0.5), cs = Math.cos(sd), sn = Math.sin(sd);
+      this.sparks.emit({ x: o.x + a.x * 0.9, y: y0 + rand(-0.6, 0.6), z: o.z + a.z * 0.9, vx: (a.x * cs - a.z * sn) * sp, vy: rand(-0.3, 0.9), vz: (a.x * sn + a.z * cs) * sp,
+        life: rand(0.25, 0.5), s0: rand(0.2, 0.36), s1: 0, c0: [1, 0.92, 0.55, 1], c1: [1, 0.3, 0.06, 0], drag: 2.2 });
+    }
   }
 
-  // 2) Cầu Lửa
+  // 2) Cầu Lửa: tích lực ở mũi kiếm rồi bắn quả cầu lửa có đuôi sao chổi
   fireball() {
     this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 3);
     const a = this.aim(10, 40); this.face2(a);
     this.setPose('cast', 0.38); this.lock = 0.38;
     this.later(0.2, () => {
+      const ang = this.screenAng(a.x, a.z), x = this.pos.x + a.x * 0.9, z = this.pos.z + a.z * 0.9;
       const p = {
-        x: this.pos.x + a.x * 0.9, z: this.pos.z + a.z * 0.9, dx: a.x, dz: a.z, dist: 0,
-        core: this.billboard(this.t.fireball, 0.95, 0xffffff, 1), halo: this.billboard(this.t.glow, 2.6, 0xff8a3a, 0.7),
+        x, z, dx: a.x, dz: a.z, dist: 0, ang,
+        comet: this.spr(this.t.comet, 3.2, 1.6, 0xffe0b0, 0), core: this.spr(this.t.glow, 1.5, 1.5, 0xffe8b0, 0), halo: this.spr(this.t.glow, 4.4, 4.4, 0xff7428, 0),
+        ground: this.flat(this.t.glow, 3.0, 0xff7a2a, 0.55, 0.08),
       };
-      p.core.material.alphaTest = 0.4; p.core.material.blending = THREE.NormalBlending;
-      p.core.rotation.x = -PITCH; p.halo.rotation.x = -PITCH;
-      this.scene.add(p.core, p.halo); this.projectiles.push(p);
-      this.burst(p.x, 1.1, p.z, 10, [1, 0.8, 0.4, 1], [1, 0.3, 0.05, 0], 3);
-      this.hooks.shake(0.04);
+      p.comet.m.rotation.z = ang; this.scene.add(p.ground); this.projectiles.push(p);
+      this.burst(x, 1.1, z, 22, [1, 0.9, 0.5, 1], [1, 0.3, 0.05, 0], 4);
+      this.star(x, 1.1, z, 2.6, 0.2); this.ring(x, z, 2.2, 0xffb060, 0.25, 0.1);
+      this.hooks.shake(0.05);
     });
-    // Hào quang trên tay lúc niệm
-    const glow = this.billboard(this.t.glow, 1.6, 0xff9a40, 0.0); glow.rotation.x = -PITCH;
-    glow.position.set(this.pos.x + a.x * 0.7, groundY(this.pos.x, this.pos.z) + 1.35, this.pos.z + a.z * 0.7); this.scene.add(glow); let t = 0;
-    this.addFx((dt) => { t += dt; const k = t / 0.38; if (k >= 1) { this.dispose(glow); return false; } glow.material.opacity = Math.sin(k * Math.PI) * 0.9; return true; });
   }
   updateProjectiles(dt) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i], step = 11 * dt;
       p.x += p.dx * step; p.z += p.dz * step; p.dist += step;
       const y = groundY(p.x, p.z) + 1.05 + Math.sin(p.dist * 3) * 0.04;
-      p.core.position.set(p.x, y, p.z); p.halo.position.set(p.x, y, p.z);
-      const pulse = 1 + 0.12 * Math.sin(p.dist * 14); p.core.scale.set(0.95 * pulse, 0.95 * pulse, 1);
-      this.fbLight.position.set(p.x, y, p.z); this.fbLight.intensity = 6 + Math.sin(p.dist * 18);
-      for (let k = 0; k < 2; k++) this.sparks.emit({ x: p.x - p.dx * rand(0, 0.4), y: y + rand(-0.12, 0.12), z: p.z - p.dz * rand(0, 0.4), vx: rand(-0.4, 0.4), vy: rand(-0.2, 0.5), vz: rand(-0.4, 0.4), life: rand(0.25, 0.45), s0: 0.34, s1: 0, c0: [1, 0.7, 0.2, 0.9], c1: [1, 0.2, 0.05, 0] });
+      const pulse = 1 + 0.1 * Math.sin(p.dist * 16), fl = 1 + 0.18 * Math.sin(p.dist * 31 + 1.3);
+      p.comet.grp.position.set(p.x, y, p.z); p.core.grp.position.set(p.x, y, p.z); p.halo.grp.position.set(p.x, y, p.z);
+      const rise = Math.min(1, p.dist / 1.4);   // mới rời tay thì còn mờ, tránh che nhân vật
+      p.comet.m.material.opacity = 0.92 * rise; p.core.m.material.opacity = 0.9 * rise; p.halo.m.material.opacity = 0.5 * rise; p.ground.material.opacity = 0.55 * rise;
+      p.comet.m.scale.set(3.2 * pulse, 1.6 * fl, 1); p.core.m.scale.setScalar(1.5 * pulse);
+      p.ground.position.set(p.x, groundY(p.x, p.z) + 0.07, p.z);
+      this.fbLight.position.set(p.x, y, p.z); this.fbLight.intensity = 7 + Math.sin(p.dist * 18);
+      // đuôi lửa + tàn lửa + khói
+      for (let k = 0; k < 2; k++) {
+        const b = rand(0.5, 1.7);
+        this.sparks.emit({ x: p.x - p.dx * b, y: y + rand(-0.2, 0.2), z: p.z - p.dz * b, vx: rand(-0.4, 0.4), vy: rand(-0.1, 0.7), vz: rand(-0.4, 0.4), life: rand(0.2, 0.38), s0: rand(0.26, 0.4), s1: 0.03,
+          c0: [1, 0.66, 0.2, 0.8], c1: [0.95, 0.16, 0.04, 0], drag: 1.5 });
+      }
+      this.sparks.emit({ x: p.x - p.dx * rand(0, 0.5), y: y + rand(-0.2, 0.2), z: p.z - p.dz * rand(0, 0.5), vx: rand(-1, 1), vy: rand(0.2, 1.4), vz: rand(-1, 1), life: rand(0.5, 0.9), s0: 0.14, s1: 0, c0: [1, 0.9, 0.5, 1], c1: [1, 0.3, 0.05, 0], g: 2 });
+      if (Math.random() < 0.5) this.dust.emit({ x: p.x - p.dx * 0.8, y: y + rand(-0.1, 0.3), z: p.z - p.dz * 0.8, vx: rand(-0.3, 0.3), vy: rand(0.2, 0.7), vz: rand(-0.3, 0.3), life: rand(0.6, 1.0), s0: 0.3, s1: 0.9, c0: [0.3, 0.26, 0.24, 0.4], c1: [0.36, 0.33, 0.3, 0] });
       let boom = p.dist > 12;
       if (!boom && this.world.blocked(p.x, p.z, 0.1)) boom = true;
       if (!boom) for (const d of this.alive()) if (Math.hypot(d.x - p.x, d.z - p.z) < 0.75) { boom = true; break; }
-      if (boom) { this.explode(p.x, p.z); this.dispose(p.core); this.dispose(p.halo); this.projectiles.splice(i, 1); if (!this.projectiles.length) this.fbLight.intensity = 0; }
+      if (boom) { this.explode(p.x, p.z); this.kill(p.comet); this.kill(p.core); this.kill(p.halo); this.dispose(p.ground); this.projectiles.splice(i, 1); if (!this.projectiles.length) this.fbLight.intensity = 0; }
     }
   }
   explode(x, z) {
@@ -228,13 +289,20 @@ export class Hero {
       const dist = Math.hypot(d.x - x, d.z - z);
       if (dist < 2.1) d.hit(Math.round(rand(20, 28)), (d.x - x) / Math.max(dist, 0.1), (d.z - z) / Math.max(dist, 0.1), 2.4);
     }
-    this.burst(x, y + 0.7, z, 46, [1, 0.9, 0.45, 1], [1, 0.25, 0.05, 0], 7, 6);
-    for (let k = 0; k < 14; k++) this.dust.emit({ x, y: y + 0.4, z, vx: rand(-1.2, 1.2), vy: rand(0.6, 1.8), vz: rand(-1.2, 1.2), life: rand(0.8, 1.4), s0: 0.6, s1: 1.8, c0: [0.35, 0.3, 0.28, 0.5], c1: [0.4, 0.38, 0.35, 0] });
-    this.ring(x, z, 4.4, 0xff9a40, 0.36);
-    const fl = this.billboard(this.t.glow, 3.4, 0xffe0a0, 1); fl.rotation.x = -PITCH; fl.position.set(x, y + 0.9, z); this.scene.add(fl); let t = 0;
-    this.addFx((dt) => { t += dt; const k = t / 0.22; if (k >= 1) { this.dispose(fl); return false; } fl.material.opacity = 1 - k; fl.scale.setScalar(3.4 + k * 2); return true; });
-    this.burstLight.position.set(x, y + 1, z); this.burstT = 0.3; this.burstPeak = 14;
-    this.hooks.shake(0.14); this.hooks.hitstop(0.05); this.hooks.flash(0.1);
+    this.pop(this.t.glow, x, y + 0.9, z, 3.2, 9.5, 0xfff2c8, 0.24, 1);          // chớp trắng
+    this.pop(this.t.glow, x, y + 0.9, z, 2.4, 7.0, 0xff7a2a, 0.5, 0.9);          // quầng lửa cam
+    this.star(x, y + 0.9, z, 6.4, 0.3);
+    this.ring(x, z, 5.4, 0xffb060, 0.4); this.ring(x, z, 3.4, 0xfff0c0, 0.26, 0.09);
+    this.burst(x, y + 0.7, z, 70, [1, 0.95, 0.55, 1], [1, 0.25, 0.05, 0], 8.5, 5);
+    for (let k = 0; k < 18; k++) { // cụm lửa to bốc lên
+      const th = rand(0, 6.283), r = rand(0, 1.2);
+      this.sparks.emit({ x: x + Math.cos(th) * r, y: y + rand(0.2, 0.8), z: z + Math.sin(th) * r, vx: Math.cos(th) * rand(0.5, 2.4), vy: rand(1, 3.4), vz: Math.sin(th) * rand(0.5, 2.4), life: rand(0.45, 0.85), s0: rand(0.8, 1.3), s1: 0.1, c0: [1, 0.62, 0.18, 0.8], c1: [0.9, 0.12, 0.03, 0], drag: 1.6 });
+    }
+    for (let k = 0; k < 18; k++) this.dust.emit({ x, y: y + 0.4, z, vx: rand(-1.4, 1.4), vy: rand(0.6, 2.0), vz: rand(-1.4, 1.4), life: rand(0.9, 1.5), s0: 0.7, s1: 2.0, c0: [0.35, 0.3, 0.28, 0.55], c1: [0.4, 0.38, 0.35, 0] });
+    const scorch = this.flat(this.t.shadow, 3.6, 0x000000, 0, 0.055); scorch.material.blending = THREE.NormalBlending; scorch.position.x = x; scorch.position.z = z; this.scene.add(scorch);
+    let st = 0; this.addFx((dt) => { st += dt; if (st > 3) { this.dispose(scorch); return false; } scorch.material.opacity = Math.min(0.7, st * 5) * (st > 2 ? 3 - st : 1); return true; });
+    this.burstLight.position.set(x, y + 1, z); this.burstT = 0.35; this.burstPeak = 16;
+    this.hooks.shake(0.18); this.hooks.hitstop(0.06); this.hooks.flash(0.14);
   }
   ring(x, z, radius, color, dur, y = 0.07) {
     const m = this.flat(this.t.ring, 1, color, 0.95, y); m.position.x = x; m.position.z = z; this.scene.add(m); let t = 0;
@@ -247,7 +315,7 @@ export class Hero {
     }
   }
 
-  // 3) Lướt Gió
+  // 3) Lướt Gió: lao nhanh, vệt gió + tàn ảnh sáng
   dashSkill(ui) {
     this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 4.5);
     const m = this.inputDir(ui) || this.face;
@@ -256,15 +324,29 @@ export class Hero {
     this.setPose('dash', 0.22); this.lock = 0.22;
     this.dashState = { dx: a.x, dz: a.z, t: 0, dur: 0.22, dist: 5.4 };
     const y = groundY(this.pos.x, this.pos.z);
-    for (let i = 0; i < 12; i++) this.dust.emit({ x: this.pos.x + rand(-0.3, 0.3), y: y + 0.1, z: this.pos.z + rand(-0.2, 0.2), vx: -a.x * rand(0.5, 2) + rand(-0.6, 0.6), vy: rand(0.2, 0.9), vz: -a.z * rand(0.5, 2) + rand(-0.6, 0.6), life: rand(0.4, 0.8), s0: 0.35, s1: 0.9, c0: [0.8, 0.72, 0.55, 0.6], c1: [0.8, 0.72, 0.55, 0] });
+    this.ring(this.pos.x, this.pos.z, 3.6, 0xcff4ff, 0.3); this.star(this.pos.x, y + 0.9, this.pos.z, 2.6, 0.2, 0xd8f6ff);
+    for (let i = 0; i < 16; i++) this.dust.emit({ x: this.pos.x + rand(-0.3, 0.3), y: y + 0.1, z: this.pos.z + rand(-0.2, 0.2), vx: -a.x * rand(0.5, 2.4) + rand(-0.6, 0.6), vy: rand(0.2, 0.9), vz: -a.z * rand(0.5, 2.4) + rand(-0.6, 0.6), life: rand(0.4, 0.8), s0: 0.35, s1: 0.9, c0: [0.8, 0.72, 0.55, 0.6], c1: [0.8, 0.72, 0.55, 0] });
   }
+  // Tàn ảnh dùng lại từ một bể mesh (không tạo texture mới mỗi lần)
   spawnGhost() {
-    const { tex, cols, rows } = this.atlas, t = tex.clone(); t.needsUpdate = true;
-    t.repeat.copy(tex.repeat); t.offset.copy(tex.offset);
-    const m = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: t, color: 0x7fd0ff, transparent: true, opacity: 0.7, alphaTest: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    m.position.copy(this.mesh.position); m.rotation.copy(this.mesh.rotation); m.scale.copy(this.mesh.scale);
-    this.scene.add(m); let life = 0;
-    this.addFx((dt) => { life += dt; const k = life / 0.3; if (k >= 1) { this.scene.remove(m); m.material.dispose(); t.dispose(); return false; } m.material.opacity = 0.65 * (1 - k); return true; });
+    const { tex } = this.atlas;
+    let g = this.ghosts.find((q) => !q.on);
+    if (!g) {
+      if (this.ghosts.length >= 16) return;
+      const t = tex.clone(); t.needsUpdate = true;
+      const m = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: t, color: 0xb4e8ff, transparent: true, opacity: 0, alphaTest: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.visible = false; this.scene.add(m); g = { m, t, on: false, life: 0 }; this.ghosts.push(g);
+    }
+    g.on = true; g.life = 0; g.t.repeat.copy(tex.repeat); g.t.offset.copy(tex.offset);
+    g.m.position.copy(this.mesh.position); g.m.rotation.copy(this.mesh.rotation); g.m.scale.copy(this.mesh.scale); g.m.visible = true; g.m.material.opacity = 0.85;
+  }
+  updateGhosts(dt) {
+    for (const g of this.ghosts) {
+      if (!g.on) continue;
+      g.life += dt; const k = g.life / 0.34;
+      if (k >= 1) { g.on = false; g.m.visible = false; continue; }
+      g.m.material.opacity = 0.85 * (1 - k) * (1 - k * 0.4);
+    }
   }
   updateDash(dt) {
     const d = this.dashState; if (!d) return;
@@ -273,38 +355,71 @@ export class Hero {
     const sub = Math.ceil(step / 0.2) || 1;
     for (let i = 0; i < sub; i++) this.tryMove((d.dx * step) / sub, (d.dz * step) / sub);
     this.ghostT -= dt;
-    if (this.ghostT <= 0) { this.ghostT = 0.035; this.spawnGhost(); }
-    const y = groundY(this.pos.x, this.pos.z);
+    if (this.ghostT <= 0) { this.ghostT = 0.03; this.spawnGhost(); }
+    const y = groundY(this.pos.x, this.pos.z), ang = this.screenAng(d.dx, d.dz);
+    // vệt gió trắng dài phía sau + tàn lửa dưới chân
+    {
+      const back = rand(0.5, 2.0), side = (Math.random() < 0.5 ? -1 : 1) * rand(0.4, 1.0);   // tránh che thân nhân vật
+      this.streak(this.pos.x - d.dx * back - d.dz * side, y + rand(0.3, 1.9), this.pos.z - d.dz * back + d.dx * side, ang, rand(2.2, 3.8), rand(0.08, 0.17), 0xe0f6ff, 0.28, 0.75);
+    }
     this.dust.emit({ x: this.pos.x, y: y + 0.15, z: this.pos.z, vx: rand(-0.4, 0.4), vy: rand(0.2, 0.6), vz: rand(-0.4, 0.4), life: 0.5, s0: 0.3, s1: 0.8, c0: [0.85, 0.78, 0.6, 0.5], c1: [0.85, 0.78, 0.6, 0] });
-    if (d.t >= d.dur) { this.dashState = null; this.setPose('idle', 0); }
+    this.sparks.emit({ x: this.pos.x - d.dx * 0.3, y: y + rand(0.1, 0.5), z: this.pos.z - d.dz * 0.3, vx: rand(-0.4, 0.4), vy: rand(0.3, 1.0), vz: rand(-0.4, 0.4), life: rand(0.3, 0.6), s0: 0.3, s1: 0, c0: [1, 0.8, 0.4, 0.9], c1: [1, 0.3, 0.05, 0], drag: 1 });
+    if (d.t >= d.dur) {
+      this.dashState = null; this.setPose('idle', 0);
+      this.ring(this.pos.x, this.pos.z, 3.0, 0xcff4ff, 0.28); this.star(this.pos.x, y + 0.9, this.pos.z, 2.0, 0.18, 0xd8f6ff);
+      for (let i = 0; i < 10; i++) this.dust.emit({ x: this.pos.x + rand(-0.3, 0.3), y: y + 0.1, z: this.pos.z + rand(-0.3, 0.3), vx: d.dx * rand(0.4, 1.8) + rand(-0.6, 0.6), vy: rand(0.2, 0.8), vz: d.dz * rand(0.4, 1.8) + rand(-0.6, 0.6), life: rand(0.4, 0.8), s0: 0.35, s1: 0.9, c0: [0.8, 0.72, 0.55, 0.6], c1: [0.8, 0.72, 0.55, 0] });
+    }
   }
 
-  // 4) Phượng Hoàng Bùng Nổ
+  // 4) Phượng Hoàng Bùng Nổ: dồn lực (trận rune + cột sáng) rồi phượng hoàng lửa bay lên, cột lửa nổ khắp vùng
   ultimate() {
     this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 9);
-    const a = { x: this.face.x, z: this.face.z };
     this.setPose('cast', 0.62); this.lock = 1.05;
     const cx = this.pos.x, cz = this.pos.z, y = groundY(cx, cz);
     this.ultState = { t: 0, fired: false, cx, cz };
-    const rune = this.flat(this.t.rune, 1, 0xff8a3a, 0, 0.07); rune.position.x = cx; rune.position.z = cz; this.scene.add(rune);
-    const aura = this.billboard(this.t.glow, 4, 0xffa050, 0); aura.rotation.x = -PITCH; aura.position.set(cx, y + 1.2, cz); this.scene.add(aura);
+    const rune = this.flat(this.t.rune, 1, 0xff9a40, 0, 0.07); rune.position.x = cx; rune.position.z = cz; this.scene.add(rune);
+    const rune2 = this.flat(this.t.rune, 1, 0xffe0a0, 0, 0.075); rune2.position.x = cx; rune2.position.z = cz; this.scene.add(rune2);
+    const aura = this.spr(this.t.glow, 4, 4, 0xffa050, 0); aura.grp.position.set(cx, y + 1.2, cz);
+    const beam = this.spr(this.t.pillar, 2.4, 9, 0xffd890, 0); beam.grp.position.set(cx, y + 4.4, cz - 0.05);
     let t = 0;
     this.addFx((dt) => {
       t += dt;
       const k = Math.min(1, t / 0.6);
-      if (t > 1.2) { this.dispose(rune); this.dispose(aura); return false; }
-      const fade = t < 0.6 ? Math.min(1, t / 0.15) : Math.max(0, 1 - (t - 0.6) / 0.6);
-      rune.scale.setScalar(2 + 7 * (1 - (1 - k) ** 2)); rune.rotation.z += dt * 2.6; rune.material.opacity = 0.9 * fade;
-      aura.material.opacity = (t < 0.6 ? k : Math.max(0, 1 - (t - 0.6) / 0.25)) * 0.8; aura.scale.setScalar(3 + k * 2.2);
-      if (t < 0.6) for (let i = 0; i < 3; i++) { // hạt lửa xoáy vào tâm
-        const th = Math.random() * 6.283, r = rand(2.4, 3.6);
-        this.sparks.emit({ x: cx + Math.cos(th) * r, y: y + 0.1, z: cz + Math.sin(th) * r, vx: -Math.cos(th) * r * 1.6, vy: rand(1.5, 3.2), vz: -Math.sin(th) * r * 1.6, life: 0.55, s0: 0.2, s1: 0, c0: [1, 0.75, 0.3, 1], c1: [1, 0.3, 0.05, 0], drag: 0.5 });
+      if (t > 1.3) { this.dispose(rune); this.dispose(rune2); this.kill(aura); this.kill(beam); return false; }
+      const fade = t < 0.6 ? Math.min(1, t / 0.15) : Math.max(0, 1 - (t - 0.6) / 0.7);
+      rune.scale.setScalar(2.4 + 8.6 * (1 - (1 - k) ** 2)); rune.rotation.z += dt * 2.4; rune.material.opacity = 1.0 * fade;
+      rune2.scale.setScalar(1.4 + 6.0 * (1 - (1 - k) ** 2)); rune2.rotation.z -= dt * 3.4; rune2.material.opacity = 0.85 * fade;
+      aura.m.material.opacity = (t < 0.6 ? k : Math.max(0, 1 - (t - 0.6) / 0.25)) * 0.85; aura.m.scale.setScalar(3 + k * 2.6);
+      beam.m.material.opacity = (t < 0.6 ? k * 0.4 : Math.max(0, 1 - (t - 0.6) / 0.2) * 0.4); beam.m.scale.set(1.0 + k * 1.2, 9, 1);
+      if (t < 0.6) for (let i = 0; i < 5; i++) { // hạt lửa xoáy vào tâm
+        const th = Math.random() * 6.283, r = rand(2.6, 4.6);
+        this.sparks.emit({ x: cx + Math.cos(th) * r, y: y + 0.1, z: cz + Math.sin(th) * r, vx: -Math.cos(th) * r * 1.7 - Math.sin(th) * 1.4, vy: rand(1.5, 3.4), vz: -Math.sin(th) * r * 1.7 + Math.cos(th) * 1.4, life: 0.6, s0: 0.28, s1: 0, c0: [1, 0.8, 0.35, 1], c1: [1, 0.3, 0.05, 0], drag: 0.5 });
       }
       return true;
     });
-    this.hooks.shake(0.04);
-    this.later(0.62, () => { this.setPose('slash', 0.44); this.fireNova(cx, cz); });
+    this.hooks.shake(0.05);
+    this.later(0.62, () => { this.setPose('slash', 0.44); this.fireNova(cx, cz); this.phoenix(cx, cz); });
     this.later(1.05, () => { this.ultState = null; });
+  }
+  // Phượng hoàng lửa xòe cánh bay vọt lên từ tâm trận
+  phoenix(cx, cz) {
+    const y = groundY(cx, cz);
+    const bird = this.spr(this.t.phoenix, 7.0, 4.6, 0xffd29a, 0), halo = this.spr(this.t.glow, 7, 7, 0xff7a28, 0);
+    let t = 0;
+    this.addFx((dt) => {
+      t += dt; const k = t / 1.6;
+      if (k >= 1) { this.kill(bird); this.kill(halo); return false; }
+      const rise = 1 - Math.pow(1 - Math.min(1, t / 1.1), 2.4), yy = y + 1.8 + rise * 2.3, sc = 0.5 + 0.5 * Math.min(1, t / 0.5);
+      const flap = 1 + 0.1 * Math.sin(t * 20), op = k < 0.1 ? k / 0.1 : k > 0.6 ? Math.max(0, (1 - k) / 0.4) : 1;
+      bird.grp.position.set(cx, yy, cz + 0.3); halo.grp.position.set(cx, yy - 0.2, cz + 0.2);
+      bird.m.scale.set(7.0 * sc * flap, 4.6 * sc * (2 - flap), 1); bird.m.material.opacity = op;
+      halo.m.scale.setScalar(4 + 3 * Math.min(1, t / 0.6)); halo.m.material.opacity = 0.32 * op;
+      for (let i = 0; i < 4; i++) { // tàn lửa rơi từ cánh
+        const s = Math.random() < 0.5 ? -1 : 1, off = rand(0.5, 3.2) * sc;
+        this.sparks.emit({ x: cx + s * off, y: yy + rand(-0.6, 0.8) * sc, z: cz + 0.3, vx: s * rand(0.1, 0.8), vy: rand(-1.4, -0.2), vz: rand(-0.3, 0.3), life: rand(0.5, 1.0), s0: rand(0.16, 0.34), s1: 0, c0: [1, 0.85, 0.4, 1], c1: [1, 0.25, 0.05, 0], drag: 0.6 });
+      }
+      return true;
+    });
   }
   fireNova(cx, cz) {
     const y = groundY(cx, cz);
@@ -312,30 +427,94 @@ export class Hero {
       const dist = Math.hypot(d.x - cx, d.z - cz);
       if (dist < 4.8) d.hit(Math.round(rand(44, 54)), (d.x - cx) / Math.max(dist, 0.1), (d.z - cz) / Math.max(dist, 0.1), 3.4, true);
     }
-    this.ring(cx, cz, 10, 0xffb050, 0.5); this.ring(cx, cz, 7, 0xff5a20, 0.4, 0.09);
-    // Cột lửa
-    for (let i = 0; i < 14; i++) {
-      const ring = i < 6 ? 1.7 : 3.4, n = i < 6 ? 6 : 8, k = i < 6 ? i : i - 6;
-      const th = (k / n) * 6.283 + (i < 6 ? 0 : 0.3), px = cx + Math.cos(th) * ring, pz = cz + Math.sin(th) * ring;
-      const m = new THREE.Mesh(this.quad, new THREE.MeshBasicMaterial({ map: this.t.pillar, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, opacity: 0, fog: false, color: 0xff8a40 }));
-      const w = 1.5, hgt = 5.2; m.position.set(px, groundY(px, pz), pz); m.rotation.x = TILT; this.scene.add(m);
-      let t = -(i < 6 ? 0.0 : 0.1) - Math.random() * 0.08;
+    this.ring(cx, cz, 11, 0xffd080, 0.55); this.ring(cx, cz, 8, 0xff6a24, 0.45, 0.09); this.ring(cx, cz, 5, 0xfff0c0, 0.3, 0.1);
+    this.pop(this.t.glow, cx, y + 1.2, cz, 3, 8.5, 0xffe8b0, 0.22, 0.75);
+    this.star(cx, y + 1.4, cz, 7, 0.32);
+    // Cột lửa: một cột chính ở giữa + hai vòng quanh
+    const col = (px, pz, w, hgt, delay, op) => {
+      const m = new THREE.Mesh(this.quad, new THREE.MeshBasicMaterial({ map: this.t.pillar, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, opacity: 0, fog: false, color: 0xffa050 }));
+      m.position.set(px, groundY(px, pz), pz); m.rotation.x = TILT; this.scene.add(m);
+      let t = -delay;
       this.addFx((dt) => {
         t += dt; if (t < 0) return true;
-        const k2 = t / 0.7; if (k2 >= 1) { this.dispose(m); return false; }
+        const k2 = t / 0.8; if (k2 >= 1) { this.dispose(m); return false; }
         const grow = Math.min(1, t / 0.14);
-        m.scale.set(w * (1 - k2 * 0.3), hgt * grow, 1); m.position.y = groundY(px, pz) + (hgt * grow) / 2;
-        m.material.opacity = 0.8 * (k2 < 0.25 ? 1 : 1 - (k2 - 0.25) / 0.75);
+        m.scale.set(w * (1 - k2 * 0.28), hgt * grow, 1); m.position.y = groundY(px, pz) + (hgt * grow) / 2;
+        m.material.opacity = op * (k2 < 0.3 ? 1 : 1 - (k2 - 0.3) / 0.7);
         return true;
       });
+    };
+    col(cx, cz, 2.4, 8.5, 0, 0.65);
+    for (let i = 0; i < 16; i++) {
+      const inner = i < 6, ring = inner ? 1.9 : 3.7, n = inner ? 6 : 10, k = inner ? i : i - 6;
+      const th = (k / n) * 6.283 + (inner ? 0 : 0.3);
+      col(cx + Math.cos(th) * ring, cz + Math.sin(th) * ring, 1.35, inner ? 6.6 : 5.6, (inner ? 0.03 : 0.12) + Math.random() * 0.08, 0.7);
     }
-    this.burst(cx, y + 0.4, cz, 90, [1, 0.85, 0.4, 1], [1, 0.25, 0.05, 0], 10, 2.5);
-    for (let k = 0; k < 22; k++) this.dust.emit({ x: cx + rand(-2, 2), y: y + 0.3, z: cz + rand(-2, 2), vx: rand(-1.5, 1.5), vy: rand(1, 2.8), vz: rand(-1.5, 1.5), life: rand(1, 1.8), s0: 0.8, s1: 2.4, c0: [0.3, 0.26, 0.24, 0.45], c1: [0.38, 0.34, 0.3, 0] });
+    this.burst(cx, y + 0.4, cz, 100, [1, 0.88, 0.45, 1], [1, 0.25, 0.05, 0], 11, 2.5);
+    for (let k = 0; k < 16; k++) { // lửa lớn bốc cao
+      const th = rand(0, 6.283), r = rand(0.3, 4);
+      this.sparks.emit({ x: cx + Math.cos(th) * r, y: y + rand(0.1, 0.8), z: cz + Math.sin(th) * r, vx: rand(-0.6, 0.6), vy: rand(2, 5.5), vz: rand(-0.6, 0.6), life: rand(0.6, 1.1), s0: rand(0.5, 0.9), s1: 0.08, c0: [1, 0.58, 0.16, 0.55], c1: [0.9, 0.1, 0.02, 0], drag: 1.1 });
+    }
+    for (let k = 0; k < 26; k++) this.dust.emit({ x: cx + rand(-2.4, 2.4), y: y + 0.3, z: cz + rand(-2.4, 2.4), vx: rand(-1.6, 1.6), vy: rand(1, 3), vz: rand(-1.6, 1.6), life: rand(1, 1.8), s0: 0.9, s1: 2.6, c0: [0.3, 0.26, 0.24, 0.5], c1: [0.38, 0.34, 0.3, 0] });
     // vết cháy xém trên mặt đất
-    const scorch = this.flat(this.t.shadow, 9, 0x000000, 0, 0.055); scorch.material.blending = THREE.NormalBlending; scorch.position.x = cx; scorch.position.z = cz; this.scene.add(scorch);
+    const scorch = this.flat(this.t.shadow, 9.5, 0x000000, 0, 0.055); scorch.material.blending = THREE.NormalBlending; scorch.position.x = cx; scorch.position.z = cz; this.scene.add(scorch);
     let st = 0; this.addFx((dt) => { st += dt; if (st > 6) { this.dispose(scorch); return false; } scorch.material.opacity = Math.min(0.85, st * 3) * (st > 4 ? (6 - st) / 2 : 1); return true; });
-    this.burstLight.position.set(cx, y + 1.5, cz); this.burstT = 0.7; this.burstPeak = 20;
-    this.hooks.shake(0.5); this.hooks.hitstop(0.09); this.hooks.flash(0.55);
+    this.burstLight.position.set(cx, y + 1.5, cz); this.burstT = 0.6; this.burstPeak = 14;
+    this.hooks.shake(0.5); this.hooks.hitstop(0.09); this.hooks.flash(0.3);
+  }
+
+  // Hiệu ứng bám theo thanh kiếm: quầng sáng dọc lưỡi, vệt chém, tụ lực ở mũi kiếm khi niệm chiêu
+  swordFx(dt, pose) {
+    const { base, tip } = this.swordPts();
+    const show = this.mesh.visible && !this.dead;
+    const hotT = this.ultState ? 1 : this.dashState ? 0.8 : this.poseT > 0 ? 0.9 : this.moving ? 0.42 : 0.3;
+    this.hot += (hotT - this.hot) * Math.min(1, dt * 10);
+    const pulse = 0.88 + 0.12 * Math.sin(performance.now() / 110), hot = this.hot;
+    [0.18, 0.5, 0.85].forEach((f, i) => {
+      const g = this.bladeGlows[i]; g.grp.visible = show;
+      g.grp.position.set(base.x + (tip.x - base.x) * f, base.y + (tip.y - base.y) * f, base.z + (tip.z - base.z) * f + 0.1);
+      g.m.material.opacity = (0.2 + 0.5 * hot) * pulse * (i === 1 ? 1 : 0.8);
+      g.m.scale.setScalar((0.95 + 0.9 * hot) * (i === 1 ? 1.15 : 0.9));
+    });
+    // ngọn lửa liếm dọc lưỡi + đốm lửa bay lên từ mũi kiếm
+    this.flameT -= dt;
+    if (this.flameT <= 0 && show) {
+      this.flameT = 0.07 - 0.04 * hot;
+      const f = rand(0.25, 1), px = base.x + (tip.x - base.x) * f, py = base.y + (tip.y - base.y) * f, pz = base.z + (tip.z - base.z) * f + 0.08;
+      this.sparks.emit({ x: px, y: py, z: pz, vx: rand(-0.3, 0.3), vy: rand(0.5, 1.4), vz: rand(-0.2, 0.2), life: rand(0.3, 0.55), s0: 0.22 + 0.14 * hot, s1: 0, c0: [1, 0.7, 0.22, 0.9], c1: [1, 0.2, 0.04, 0], drag: 0.5 });
+    }
+    // vệt chém bám theo mũi kiếm khi vung
+    const swinging = this.poseT > 0 && this.pose === 'slash';
+    if (swinging && this.lastTip) {
+      const dx = tip.x - this.lastTip.x, dy = tip.y - this.lastTip.y, dz = tip.z - this.lastTip.z, dist = Math.hypot(dx, dy, dz);
+      const n = Math.min(10, Math.ceil(dist / 0.18));
+      for (let i = 0; i <= n; i++) {
+        const u = i / n;
+        for (const f of [1, 0.78, 0.55]) {
+          const bx = base.x + (tip.x - base.x) * f, by = base.y + (tip.y - base.y) * f, bz = base.z + (tip.z - base.z) * f;
+          const lx = this.lastBase.x + (this.lastTip.x - this.lastBase.x) * f, ly = this.lastBase.y + (this.lastTip.y - this.lastBase.y) * f, lz = this.lastBase.z + (this.lastTip.z - this.lastBase.z) * f;
+          this.sparks.emit({ x: lx + (bx - lx) * u, y: ly + (by - ly) * u, z: lz + (bz - lz) * u + 0.1, vx: 0, vy: 0.3, vz: 0, life: 0.3, s0: f === 1 ? 0.5 : 0.36, s1: 0.04, c0: f === 1 ? [1, 0.96, 0.78, 1] : [1, 0.7, 0.28, 0.9], c1: [1, 0.3, 0.06, 0], drag: 2 });
+        }
+      }
+      if (dist > 0.6 && this.col !== this.lastCol) { // nét chém sáng khi đổi tư thế
+        const [sx, sy] = this.scr(dx, dy, dz);
+        this.streak((tip.x + this.lastTip.x) / 2, (tip.y + this.lastTip.y) / 2, (tip.z + this.lastTip.z) / 2 + 0.1, Math.atan2(sy, sx), Math.hypot(sx, sy) * 1.5 + 0.8, 0.36, 0xfff0c8, 0.22, 1);
+      }
+    }
+    this.lastTip = swinging ? tip.clone() : null; this.lastBase = swinging ? base.clone() : null; this.lastCol = this.col;
+    // tụ lực ở mũi kiếm khi niệm chiêu (Cầu Lửa / Phượng Hoàng)
+    const casting = this.pose === 'cast' && this.poseT > 0, ck = casting ? 1 - this.poseT / this.poseDur : 0;
+    const big = this.ultState ? 1.7 : 1;
+    if (casting && show) {
+      const grow = Math.min(1, ck / 0.55);
+      this.orb.grp.visible = true; this.orb.grp.position.set(tip.x, tip.y, tip.z + 0.12);
+      this.orb.m.scale.setScalar((0.5 + 1.2 * grow) * big * (0.92 + 0.08 * Math.sin(performance.now() / 45)));
+      this.orb.m.material.opacity = this.ultState ? Math.min(1, ck * 1.8) : ck < 0.55 ? 0.35 + 0.65 * grow : Math.max(0, 1 - (ck - 0.55) / 0.2);
+      for (let i = 0; i < 2; i++) { // tia lửa hút vào mũi kiếm
+        const th = rand(0, 6.283), r = rand(0.6, 1.2) * big, e = rand(-0.6, 1.0);
+        this.sparks.emit({ x: tip.x + Math.cos(th) * r, y: tip.y + e * 0.5, z: tip.z + Math.sin(th) * r * 0.6 + 0.1, vx: -Math.cos(th) * r * 2.6, vy: -e * 1.2, vz: -Math.sin(th) * r * 1.6, life: 0.4, s0: 0.2, s1: 0, c0: [1, 0.85, 0.4, 1], c1: [1, 0.3, 0.05, 0], drag: 0.3 });
+      }
+    } else this.orb.grp.visible = false;
   }
 
   // ------------------------------------------------------------------ Cập nhật
@@ -370,11 +549,12 @@ export class Hero {
     else pose = Math.floor(performance.now() / 520) % 2 ? 'idle2' : 'idle';
     const ax = Math.abs(this.face.x), az = Math.abs(this.face.z);
     const row = az > ax * 1.15 ? (this.face.z > 0 ? 1 : 2) : 0;
-    this.setFrame(row, A.POSES.indexOf(pose));
+    this.setFrame(row, H.POSES.indexOf(pose));
     this.mesh.scale.x = this.flip;
     const bob = !this.poseT && this.moving ? 0 : (pose === 'idle' ? Math.sin(performance.now() / 420) * 0.012 : 0);
     this.mesh.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.shadow.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z + 0.05);
+    this.mesh.updateMatrixWorld(true);
 
     // Năng lượng: hồi dần sau khi ngừng dùng chiêu, nhanh hơn gần lửa trại
     this.enT = (this.enT ?? 0) + dt;
@@ -416,6 +596,7 @@ export class Hero {
     }
 
     // Hiệu ứng
+    this.swordFx(dt, pose); this.updateGhosts(dt);
     for (let i = this.fx.length - 1; i >= 0; i--) if (!this.fx[i](dt)) this.fx.splice(i, 1);
     this.updateProjectiles(dt);
     if (this.burstT > 0) { this.burstT -= dt; this.burstLight.intensity = Math.max(0, this.burstT) / 0.5 * this.burstPeak; } else this.burstLight.intensity = 0;
