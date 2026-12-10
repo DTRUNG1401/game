@@ -272,8 +272,10 @@ export class World {
           #endif
           vNear = distance(cameraPosition, c0.xyz);${bend}`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'varying float vNear;\nuniform float uFade; uniform vec3 uHeroS; uniform float uHeroR;\nvoid main() {\n float fx = mod(floor(gl_FragCoord.x), 2.0), fy = mod(floor(gl_FragCoord.y), 2.0), dth = mod(fx + fy, 2.0);\n if (vNear < uFade * 0.6 || (vNear < uFade && dth > 0.5)) discard;\n // vật cao nằm giữa camera và nhân vật: đục lỗ quanh nhân vật để vẫn thấy đường đi\n if (vNear < uHeroS.z - 0.6) { float hd = length((gl_FragCoord.xy - uHeroS.xy) * vec2(1.0, 1.3)) / uHeroR;\n  if (hd < 0.6) { if (!(fx < 0.5 && fy < 0.5)) discard; } else if (hd < 1.0) { if (dth > 0.5) discard; } else if (hd < 1.3) { if (fx > 0.5 && fy > 0.5) discard; } }');
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= holeA;')
+        .replace('void main() {', 'varying float vNear;\nuniform float uFade; uniform vec3 uHeroS; uniform float uHeroR; float holeA = 1.0;\nvoid main() {\n float fx = mod(floor(gl_FragCoord.x), 2.0), fy = mod(floor(gl_FragCoord.y), 2.0), dth = mod(fx + fy, 2.0);\n if (vNear < uFade * 0.6 || (vNear < uFade && dth > 0.5)) discard;\n // vật cao nằm giữa camera và nhân vật: đục lỗ quanh nhân vật để vẫn thấy đường đi\n holeA = 1.0;\n if (vNear < uHeroS.z - 0.6) { float hd = length((gl_FragCoord.xy - uHeroS.xy) * vec2(1.0, 1.3)) / uHeroR; holeA = mix(0.14, 1.0, smoothstep(0.45, 1.1, hd)); }');
     };
+    mat.transparent = true;
     mat.customProgramCacheKey = () => 'wind' + amp + '_' + push + fadeOnly;
     return mat;
   }
@@ -471,30 +473,19 @@ export class World {
       b.position.set(x, 0, z); scene.add(b); this.blobShadow(x, z + 0.1, 0.9 * s); // bụi cây: đi xuyên qua được
     });
 
-    // Tảng đá (low-poly, rêu phủ trên)
-    const rock = (x, z, s, rot = 0) => {
-      const g = new THREE.IcosahedronGeometry(0.5, 0);
-      const pos = g.attributes.position, jr = A.rng((x * 31 + z * 17) | 0);
-      for (let i = 0; i < pos.count; i += 3) { /* mỗi mặt (non-indexed) được xê dịch cho gồ ghề */ }
-      const seen = new Map();
-      for (let i = 0; i < pos.count; i++) {
-        const key = pos.getX(i).toFixed(3) + pos.getY(i).toFixed(3) + pos.getZ(i).toFixed(3);
-        if (!seen.has(key)) seen.set(key, [(jr() - 0.5) * 0.22, (jr() - 0.5) * 0.18, (jr() - 0.5) * 0.22]);
-        const o = seen.get(key); pos.setXYZ(i, pos.getX(i) + o[0], pos.getY(i) * 0.75 + o[1], pos.getZ(i) + o[2]);
-      }
-      g.computeVertexNormals();
-      const colors = [], n = g.attributes.normal;
-      for (let i = 0; i < pos.count; i++) {
-        const up = n.getY(i) > 0.55;
-        const c = up ? new THREE.Color(0.38, 0.62, 0.3) : new THREE.Color(0.58, 0.58, 0.54).multiplyScalar(0.85 + jr() * 0.2);
-        colors.push(c.r, c.g, c.b);
-      }
-      g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-      m.position.set(x, groundY(x, z) + 0.2 * s, z); m.scale.set(s * 1.3, s, s * 1.1); m.rotation.y = rot; scene.add(m);
-      this.circle(x, z, 0.5 * s); this.blobShadow(x + 0.1, z + 0.1, 0.8 * s);
+    // Tảng đá (pixel-art có khối và rêu)
+    const rockTex = [A.makeRock(1, 44, 32, true), A.makeRock(2, 36, 26, true), A.makeRock(3, 30, 22, false), A.makeRock(4, 48, 22, true, true), A.makeRock(5, 26, 20, false)];
+    const rockSize = [[2.2, 1.6], [1.8, 1.3], [1.5, 1.1], [2.4, 1.1], [1.3, 1.0]];
+    const rock = (x, z, s, i = 0) => {
+      const k = i % rockTex.length, [rw, rh] = rockSize[k];
+      this.place(rockTex[k], rw * s * 0.8, rh * s * 0.8, x, z, { r: (k === 3 ? 0.62 : 0.5) * s * 0.8, dy: -0.1, shadow: 0.9 * s, flip: i % 2 ? -1 : 1 });
     };
-    [[-9.2, -3.6, 1.6], [8, -4.6, 1.4], [14, -1.4, 1.9], [-13.5, 8, 1.5], [3, 9.4, 1.2], [-1, -4.2, 1.0], [11.2, 8, 1.3], [-6.5, -4.8, 0.9]].forEach(([x, z, s], i) => rock(x, z, s, i));
+    [[-9.2, -3.6, 1.5], [8, -4.6, 1.3], [14, -1.4, 1.7], [-13.5, 8, 1.4], [3, 9.4, 1.1], [-1, -4.2, 0.9], [11.2, 8, 1.2], [-6.5, -4.8, 0.9], [-19.5, 3.6, 1.6], [-21.5, -6.4, 1.5], [18.5, 8.8, 1.2], [-25.2, 8.6, 1.3], [-32, 0.6, 1.5], [32.6, -9.6, 1.4], [-3.4, 13, 1.1], [6.6, 12.6, 1.2], [-10.6, -12.4, 1.2]].forEach(([x, z, s], i) => rock(x, z, s, i));
+    // sỏi nhỏ rải rác (không cản đường)
+    const pebbles = [];
+    for (let i = 0; i < 140; i++) { const x = PLAY.xmin + 1 + rnd() * (PLAY.xmax - PLAY.xmin - 2), z = PLAY.zmin + 1 + rnd() * (PLAY.zmax - PLAY.zmin - 2); if (inEllipse(x, z, POND, 1.1) < 1 || farmPlot(x, z) >= 0 || nearHouse(x, z)) continue; pebbles.push([x, z]); }
+    inst(A.makeRock(21, 14, 10, false), 0.7, 0.5, pebbles.slice(0, 70), [0.6, 1.2], 0);
+    inst(A.makeRock(22, 12, 9, true), 0.6, 0.45, pebbles.slice(70), [0.6, 1.2], 0);
 
     // Khúc gỗ làm ghế quanh lửa
     const bark = A.makeBark(), ring = A.makeBarrelRing();
@@ -695,12 +686,10 @@ export class World {
       m.rotation.z = Math.PI / 2 - 0.25; const h = new THREE.Group(); h.add(m);
       h.rotation.y = (i / 4) * Math.PI; h.position.set(FIRE.x, 0.16, FIRE.z); scene.add(h);
     }
-    // vòng đá
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2, rr = 0.82 + (i % 2) * 0.06;
-      const g = new THREE.IcosahedronGeometry(0.2 + (i % 3) * 0.03, 0);
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: i % 2 ? 0x8a8a86 : 0x74746e, flatShading: true }));
-      m.position.set(FIRE.x + Math.cos(a) * rr, 0.1, FIRE.z + Math.sin(a) * rr * 0.9); m.scale.y = 0.7; scene.add(m);
+    // vòng đá quanh lửa
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2, rr = 0.92 + (i % 2) * 0.05;
+      const sp = this.sprite(A.makeRock(30 + (i % 4), 18, 13, false), 0.62, 0.45); sp.position.set(FIRE.x + Math.cos(a) * rr, 0.0, FIRE.z + Math.sin(a) * rr * 0.9); sp.scale.x = i % 2 ? -1 : 1; scene.add(sp);
     }
     this.circle(FIRE.x, FIRE.z, 0.95);
     this.blobShadow(FIRE.x, FIRE.z, 1.6, 0.025);

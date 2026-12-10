@@ -1033,3 +1033,35 @@ export function makeMenhir(seed = 1) {
   line(x, 7, 12, 11, 12, '#5a5f66', 1); line(x, 8, 15, 10, 15, '#5a5f66', 1); P(x, 9, 18, '#5a5f66');  // chữ khắc
   return tex(c);
 }
+
+// ---------------------------------------------------------------- Đá (pixel-art có khối, mặt cắt, rêu)
+export function makeRock(seed = 1, w = 36, h = 26, moss = true, flat = false) {
+  const [c, x] = cv(w, h), r = rng(seed * 977 + 13);
+  const tones = ['#d6dadc', '#b4babf', '#949ba2', '#737a83', '#555c66', '#3c424b'];
+  const cx = (w - 1) / 2, hw = w / 2 - 1.5, base = h - 3, ht = (flat ? 0.55 : 1) * (h - 5);
+  const wob = Array.from({ length: w }, () => (r() - 0.5) * 1.6);
+  // mặt cắt: vài đường chia khối rock thành các mảng sáng/tối
+  const cuts = [];
+  for (let i = 0; i < 4; i++) cuts.push({ a: (r() - 0.5) * 2, b: (r() - 0.5) * 2 + 0.3, c: (r() - 0.5) * 0.8, s: r() < 0.5 ? 1 : -1 });
+  for (let xx = 0; xx < w; xx++) {
+    const u = (xx - cx) / hw; if (Math.abs(u) > 1) continue;
+    const top = Math.round(base - ht * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.2)), 0.5) + wob[xx] * 0.6);
+    for (let yy = top; yy <= base; yy++) {
+      const v = (yy - top) / Math.max(1, base - top + 1);           // 0 đỉnh -> 1 đáy
+      let lit = 0.5 - u * 0.42 - (0.5 - v) * 0.35 + (v > 0.82 ? 0.28 : 0);   // sáng từ trái-trên, tối dần ở đáy
+      for (const k of cuts) { const f = k.a * u + k.b * (v - 0.5) + k.c; if (f > 0) lit += 0.12 * k.s; }
+      lit += (r() - 0.5) * 0.12;
+      let col = tones[Math.max(0, Math.min(5, Math.floor(lit * 5.2)))];
+      if (yy === top && u < 0.2) col = tones[0];
+      if (moss && v < 0.38 && (Math.sin(xx * 1.7 + seed) + (r() - 0.5) * 1.4 + 1 - v * 2.2) > 0.55) col = ['#9ad05a', '#6eb044', '#4b8e36'][(v < 0.12 ? 0 : v < 0.26 ? 1 : 2)];
+      P(x, xx, yy, col);
+    }
+  }
+  // vết nứt + chấm khoáng
+  for (let i = 0; i < 2; i++) { const sx = (cx + (r() - 0.5) * hw) | 0, sy = (base - ht * (0.2 + r() * 0.4)) | 0; line(x, sx, sy, sx + ((r() * 5) | 0) - 2, sy + 3 + ((r() * 3) | 0), '#3c424b', 1); }
+  for (let i = 0; i < w * 0.5; i++) { const px = (r() * w) | 0, py = ((base - ht) + r() * ht) | 0; const d = x.getImageData(px, py, 1, 1).data; if (d[3] > 200 && r() < 0.5) P(x, px, py, r() < 0.5 ? '#e6e9eb' : '#555c66'); }
+  // bóng đổ dưới chân
+  for (let xx = 1; xx < w - 1; xx++) { const d = x.getImageData(xx, base, 1, 1).data; if (d[3] > 200) { P(x, xx, base + 1, '#2c3138'); if (xx % 2) P(x, xx, base + 2, '#3a4f33'); } }
+  outline(x, 0, 0, w, h, '#22262c');
+  return tex(c);
+}
