@@ -40,5 +40,5 @@ Cảm ứng: **chạm** nút chiêu = tự nhắm địch gần nhất; **giữ 
 
 ## Mã nguồn (`js/`)
 
-`main.js` vòng lặp/camera · `hero.js` Trung và 4 kỹ năng · `enemy.js` kẻ địch · `arena.js` nền và va chạm · `memory.js` trạng thái ký ức ·
+`main.js` vòng lặp/camera · `hero.js` Trung và 4 kỹ năng · `hero3d.js` mô hình 3D có xương và hoạt ảnh của Trung · `enemy.js` kẻ địch · `arena.js` nền và va chạm · `memory.js` trạng thái ký ức ·
 `ui.js` giao diện · `visuals.js` + `sprites.js` hình khối và hình vẽ tạm (chỗ duy nhất cần sửa khi thay bằng ảnh) · `particles.js` hạt sáng vàng.

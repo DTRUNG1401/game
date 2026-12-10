@@ -49,11 +49,3 @@ export const TRAINING = { enabled: true, energyRegen: 12 };
 // Camera kiểu MOBA, cố định, bám theo Trung. Góc nghiêng so với mặt ngang (90 = nhìn thẳng từ trên xuống, càng nhỏ càng nhìn ngang) và chiều cao khung nhìn.
 export const CAMERA = { pitchDeg: 50, height: 8.5 };
 
-// Ảnh nhân vật: hai lớp PNG cùng khổ, vẽ chồng đúng một chỗ (tọa độ tính bằng pixel ảnh, gốc ở góc trên trái).
-export const SPRITE = {
-  body: 'assets/trung_than.png', hand: 'assets/trung_tay_kiem.png', px: 320,
-  feet: [138, 286],      // điểm chân
-  shoulder: [160, 174],  // vai: tâm xoay lớp tay
-  bodyTop: 24, bodyBottom: 289, // phần ảnh có hình, để thu phóng
-  height: 2.0,           // chiều cao nhân vật (đơn vị thế giới), xấp xỉ hình nộm
-};

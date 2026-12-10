@@ -40,6 +40,7 @@ export function kill(scene, obj) {
 }
 
 let _glow, _beam;
+export function glowTex() { return glowTexture(); }
 function glowTexture() {
   if (_glow) return _glow;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');

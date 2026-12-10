@@ -22,7 +22,7 @@ export class Particles {
     g.setAttribute('size', new THREE.BufferAttribute(this.siz, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo = g;
     const m = new THREE.ShaderMaterial({ uniforms: { scale: pointScale }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
-    this.points = new THREE.Points(g, m); this.points.frustumCulled = false; this.points.renderOrder = 10;
+    this.points = new THREE.Points(g, m); this.points.frustumCulled = false; this.points.renderOrder = 450;
     scene.add(this.points);
   }
   // o: x, z, vx, vz, life, s0, s1, c0, c1, drag

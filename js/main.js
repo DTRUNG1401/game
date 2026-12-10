@@ -26,6 +26,8 @@ $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.position.set(-4, 10, 7);
+scene.add(new THREE.AmbientLight(0xffffff, 2.3), sun); // ánh sáng cho mô hình 3D
 const arena = new Arena(scene, ARENAS.training);
 const memory = new Memory();
 const particles = new Particles(scene, 1800);

@@ -10,7 +10,7 @@ export class Dummy {
     this.hx = x; this.hz = z; this.x = x; this.z = z; this.r = def.radius; this.max = def.hp; this.hp = def.hp; this.alive = true;
     this.ox = 0; this.oz = 0; this.ovx = 0; this.ovz = 0; this.flashT = 0; this.respawn = 0; this.showT = 0; this.spawnK = 1;
     this.collider = { x, z, r: def.radius }; ctx.arena.solids.push(this.collider);
-    this.root = V.upright(); this.sprite = V.sprite(dummyTexture(), 1.5, 2.25); this.root.add(this.sprite);
+    this.root = V.upright(); this.sprite = V.sprite(dummyTexture(), 1.3, 1.95); this.root.add(this.sprite);
     this.shadow = V.disc(def.radius + 0.1, 0x000000, { opacity: 0.35, order: V.ORDER.shadow });
     ctx.scene.add(this.shadow, this.root);
     this.bar = document.createElement('div'); this.bar.className = 'hpbar'; this.bar.innerHTML = '<i></i>';
