@@ -28,13 +28,13 @@ export const SKILLS = [
   },
   {
     id: 'tia', name: 'Tia sáng', key: 'K', cost: 15, cd: 2,
-    desc: 'Chỉa kiếm, bắn tia sáng thẳng liên tục khoảng 2,5 giây, xuyên mọi kẻ địch.',
-    damage: 8, tick: 0.25, duration: 2.5, length: 14, width: 0.8, windup: 0.15, bounces: 0,
+    desc: 'Chỉa kiếm, bắn tia sáng liên tục khoảng 2,5 giây, xuyên quái. Chạm tường hoặc vật cản thì phản ngược lại.',
+    damage: 8, tick: 0.25, duration: 2.5, length: 22, width: 0.8, windup: 0.15, bounces: 4,
   },
   {
-    id: 'lao', name: 'Phản quang', key: 'L', cost: 20, cd: 3,
-    desc: 'Tia sáng dài hơn, kéo 3,5 giây. Chạm tường hoặc vật cản thì phản sang hướng khác.',
-    damage: 8, tick: 0.25, duration: 3.5, length: 26, width: 0.9, windup: 0.15, bounces: 4,
+    id: 'lao', name: 'Lao quang', key: 'L', cd: 4, cost: 20,
+    desc: 'Hóa ánh sáng lao đi 4 thân người tới điểm cuối, chém mọi thứ trên đường. Bất tử khi lao.',
+    damage: 30, bodies: 4, duration: 0.2, width: 1.0,
   },
   {
     id: 'bung', name: 'Bừng Sáng', key: 'I', cost: 0, cd: 30,

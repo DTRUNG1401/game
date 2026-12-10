@@ -63,14 +63,14 @@ export class Hero {
     if (this.moving && stepIdx !== this.lastStep) { this.lastStep = stepIdx; this.ctx.particles.emit({ x: p.x - f.x * 0.15, z: p.z - f.z * 0.15 + 0.05, vx: -f.x * 0.6 + rand(-0.3, 0.3), vz: -f.z * 0.6 + rand(-0.3, 0.3), life: 0.35, s0: 0.2, s1: 0, c0: [0.8, 0.72, 0.55, 0.5], c1: [0.8, 0.72, 0.55, 0], drag: 3 }); }
     this.aura.position.set(p.x, 0.04, p.z); this.orb.position.set(p.x, 0, p.z);
     // Chém: chỉ xoay lớp tay quanh vai, 0 -> -60 (giơ) -> 80 (chém) -> 0 độ trong 0,25 giây
-    this.up.visible = true; this.orb.visible = false;
+    this.up.visible = !this.dash; this.orb.visible = !!this.dash;
     const as = this.aimSel; this.aimG.visible = !!as && this.state === 'free';
     if (this.aimG.visible) {
       const S = this.skills[as.i], C = this.skills[0].combo;
       this.aimG.position.set(p.x, 0.05, p.z); this.aimG.rotation.y = V.angleOf(as.dir.x, as.dir.z);
       this.aimArc.visible = as.i === 0; this.aimLine.visible = as.i !== 0;
       if (as.i === 0) this.aimArc.scale.set(C.range[0] + 0.3, 1, C.range[0] + 0.3);
-      else this.aimLine.scale.set(S.length, S.width, 1);
+      else { const len = as.i === 1 ? S.length : S.bodies * this.stats.bodyLength; this.aimLine.scale.set(len, S.width, 1); }
     }
   }
 
@@ -180,9 +180,8 @@ export class Hero {
     else if (i === 2) this.ctx.hooks.shake(0.04);
   }
 
-  // ------------------------------------------------------------------ 2) Tia sáng / 3) Phản quang: tia kéo dài, chỉa kiếm ra trước
-  beamSkill() { return this.channelSkill(1); }
-  dashSkill() { return this.channelSkill(2); }
+  // ------------------------------------------------------------------ 2) Tia sáng: tia kéo dài, chỉa kiếm ra trước
+  beamSkill() { return this.channelSkill(1); }  // Tia sáng: chạm tường / vật cản thì phản ngược lại
   channelSkill(i) {
     const S = this.skills[i]; if (!this.spend(S.cost)) return false;
     const a = this.pickDir(S.length, this.stats.aimAssistDeg, this.stats.autoAimRange[i]); this.setFace(a);
@@ -233,6 +232,37 @@ export class Hero {
       }
     }
     if (c.t >= S.duration || this.dead) this.endChannel();
+  }
+
+  // ------------------------------------------------------------------ 3) Lao quang (bất tử khi lao)
+  dashSkill() {
+    const S = this.skills[2]; if (!this.spend(S.cost)) return false;
+    const m = this.pickDir(0, 0, this.stats.autoAimRange[2], this.inputDir(this.ctx.ui) || this.face), l = Math.hypot(m.x, m.z) || 1, a = { x: m.x / l, z: m.z / l }; this.setFace(a);
+    this.cd[2] = S.cd; this.invuln = true; this.state = 'dash';
+    this.dash = { dx: a.x, dz: a.z, t: 0, dur: S.duration, dist: S.bodies * this.stats.bodyLength, moved: 0, sx: this.pos.x, sz: this.pos.z, hit: new Set(), ghost: 0 };
+    this.ctx.particles.burst(this.pos.x, this.pos.z, 16, 4, { size: 0.25 });
+    return true;
+  }
+  updateDash(dt) {
+    const d = this.dash, S = this.skills[2];
+    d.t += dt;
+    const want = Math.min(d.dist - d.moved, (d.dist / d.dur) * dt), n = Math.max(1, Math.ceil(want / 0.15)), px = this.pos.x, pz = this.pos.z;
+    for (let i = 0; i < n; i++) this.tryMove((d.dx * want) / n, (d.dz * want) / n);
+    d.moved += Math.hypot(this.pos.x - px, this.pos.z - pz);
+    for (const e of this.alive()) if (!d.hit.has(e) && distSeg(e.x, e.z, d.sx, d.sz, this.pos.x, this.pos.z) <= S.width / 2 + e.r) {
+      d.hit.add(e); e.hit(S.damage, { dx: d.dx, dz: d.dz, knock: 1.6, crit: true });
+      this.ctx.particles.burst(e.x, e.z, 18, 6, { size: 0.24 }); this.ctx.hooks.hitstop(0.05); this.ctx.hooks.shake(0.12);
+    }
+    d.ghost -= dt; if (d.ghost <= 0) { d.ghost = 0.025; this.spawnTrail(); }
+    this.ctx.particles.emit({ x: this.pos.x + rand(-0.2, 0.2), z: this.pos.z + rand(-0.2, 0.2), vx: -d.dx * 1.5, vz: -d.dz * 1.5, life: 0.4, s0: 0.3, s1: 0 });
+    if (d.t >= d.dur || d.moved >= d.dist - 0.01) {
+      this.state = 'free'; this.invuln = false; this.dash = null; this.lock = 0.06;
+      this.ctx.particles.burst(this.pos.x, this.pos.z, 18, 4.5, { size: 0.26 });
+    }
+  }
+  spawnTrail() {
+    const g = V.glow(1.5, 0xffd35a, { opacity: 0.8 }); g.position.set(this.pos.x, 0.7, this.pos.z); this.ctx.scene.add(g); let t = 0;
+    this.addFx((dt) => { t += dt; const k = t / 0.3; if (k >= 1) { V.kill(this.ctx.scene, g); return false; } g.material.opacity = 0.8 * (1 - k); g.scale.setScalar(1 - 0.5 * k); return true; });
   }
 
   // ------------------------------------------------------------------ 4) Bừng Sáng (hỏi ký ức trước, rồi bay lên)
@@ -317,7 +347,8 @@ export class Hero {
     } else if (c.window > 0) { c.window -= dt; if (c.window <= 0) { c.i = 0; this.ui_combo(0); } }
 
     this.moving = false;
-    if (this.state === 'channel') this.updateChannel(dt);
+    if (this.state === 'dash') this.updateDash(dt);
+    else if (this.state === 'channel') this.updateChannel(dt);
     else if (this.state === 'fly') this.updateFly(dt);
     else if (!c.swing && this.lock <= 0 && this.state === 'free') {
       const m = ui.move();
