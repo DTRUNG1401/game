@@ -29,7 +29,7 @@ export class Particles {
   emit(o) {
     if (this.n >= this.max) return;
     const i = this.n++;
-    this.pos[i * 3] = o.x; this.pos[i * 3 + 1] = 0.8; this.pos[i * 3 + 2] = o.z;
+    this.pos[i * 3] = o.x; this.pos[i * 3 + 1] = 0.9; this.pos[i * 3 + 2] = o.z;
     this.vel[i * 2] = o.vx || 0; this.vel[i * 2 + 1] = o.vz || 0;
     this.life[i] = this.maxLife[i] = o.life || 1;
     this.s0[i] = o.s0 ?? 0.2; this.s1[i] = o.s1 ?? 0; this.drag[i] = o.drag || 0;

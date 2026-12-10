@@ -44,3 +44,6 @@ export const SKILLS = [
 
 // Sân tập: năng lượng tự hồi (ngoài sân tập chỉ cột đèn lồng mới hồi).
 export const TRAINING = { enabled: true, energyRegen: 12 };
+
+// Camera: góc nghiêng so với mặt ngang (90 = nhìn thẳng từ trên xuống, càng nhỏ càng nhìn ngang) và chiều cao khung nhìn.
+export const CAMERA = { pitchDeg: 34, height: 8 };

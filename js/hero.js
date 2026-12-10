@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { HERO, SKILLS, TRAINING } from './data/hero.js';
 import { T } from './data/text.js';
 import * as V from './visuals.js';
+import { heroTextures } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const GOLD = [1, 0.85, 0.4, 1], GOLD_END = [1, 0.6, 0.15, 0], WHITE_C = new THREE.Color(0xffffff);
@@ -18,7 +19,7 @@ function distSeg(px, pz, ax, az, bx, bz) {
 export class Hero {
   constructor(ctx, spawn) {
     this.ctx = ctx; this.stats = { ...HERO }; this.skills = structuredClone(SKILLS);
-    this.pos = { x: spawn.x, z: spawn.z }; this.face = { x: 0, z: 1 }; this.angle = V.angleOf(0, 1);
+    this.pos = { x: spawn.x, z: spawn.z }; this.face = { x: 0, z: 1 }; this.flip = 1;
     this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy; this.cd = [0, 0, 0, 0];
     this.state = 'free'; this.lock = 0; this.iframes = 0; this.invuln = false; this.lift = 0; this.flashT = 0;
     this.combo = { i: 0, window: 0, swing: null, queued: false };
@@ -28,49 +29,48 @@ export class Hero {
 
   // ------------------------------------------------------------------ Hình dạng (đổi bằng ảnh sau này)
   buildVisual() {
-    const sc = this.ctx.scene; this.flashables = [];
-    const reg = (m) => { this.flashables.push({ m: m.material, base: m.material.color.clone() }); return m; };
+    const sc = this.ctx.scene;
+    this.tex = heroTextures();
     this.shadow = V.disc(0.42, 0x000000, { opacity: 0.35, order: V.ORDER.shadow });
-    this.aura = V.glow(6, 0xffc860, { opacity: 0.3, order: V.ORDER.glow });
-    this.bodyRoot = new THREE.Group(); this.dir = new THREE.Group(); this.bodyRoot.add(this.dir);
-    const cloak = reg(V.disc(0.44, 0x3b4a72, { order: V.ORDER.body })); cloak.scale.set(0.85, 1, 1.15);
-    const hair = reg(V.disc(0.27, 0x201a2a, { order: V.ORDER.body + 1 }));
-    const head = reg(V.disc(0.2, 0xe6c196, { order: V.ORDER.body + 2 })); head.position.x = 0.07;
-    const lamp = V.disc(0.09, 0xffd35a, { order: V.ORDER.body + 1 }); lamp.position.set(-0.4, 0, -0.26);
-    const lampGlow = V.glow(1.2, 0xffd060, { opacity: 0.8, order: V.ORDER.body }); lampGlow.position.copy(lamp.position);
-    this.pivot = new THREE.Group(); this.restAngle = -0.5; this.pivot.rotation.y = this.restAngle;
-    const blade = reg(V.rect(1.0, 0.1, 0xffe08a, { order: V.ORDER.weapon })); blade.position.x = 0.8;
-    const bladeGlow = V.rect(1.1, 0.3, 0xffc040, { additive: true, opacity: 0.4, order: V.ORDER.weapon }); bladeGlow.position.x = 0.8;
-    const guard = reg(V.rect(0.08, 0.3, 0xb08a3a, { order: V.ORDER.weapon })); guard.position.x = 0.3;
-    this.pivot.add(bladeGlow, blade, guard);
-    this.dir.add(cloak, hair, head, lamp, lampGlow, this.pivot);
+    this.aura = V.glow(6, 0xffc860, { opacity: 0.28, order: V.ORDER.glow });
+    this.up = V.upright();                                   // nhân vật đứng thẳng, gốc ở chân
+    this.body = V.sprite(this.tex.front, 1.1, 1.65); this.body.userData.l = 0;
+    this.pivot = new THREE.Group(); this.pivot.position.set(0.3, 0.6, 0);   // bàn tay cầm kiếm
+    const blade = V.rect(1.0, 0.1, 0xffe08a, { upright: true, order: V.ORDER.weapon }); blade.position.x = 0.55; blade.userData.l = 2;
+    const bladeGlow = V.rect(1.1, 0.34, 0xffc040, { upright: true, additive: true, opacity: 0.45, order: V.ORDER.weapon }); bladeGlow.position.x = 0.55; bladeGlow.userData.l = 1;
+    this.pivot.add(bladeGlow, blade); this.up.add(this.body, this.pivot);
+    this.flashables = [this.body.material];
     // Dạng ánh sáng khi Lao quang
-    this.orb = new THREE.Group();
-    this.orb.add(V.glow(2.2, 0xfff0b0, { order: V.ORDER.fx }), V.disc(0.28, 0xffffff, { additive: true, order: V.ORDER.fx + 1 })); this.orb.visible = false;
-    // Vòng ngắm Bừng Sáng
+    this.orb = V.upright(); const og = V.glow(2.4, 0xfff0b0, { upright: true, order: V.ORDER.fx }), oc = V.disc(0.3, 0xffffff, { upright: true, additive: true, order: V.ORDER.fx + 1 });
+    this.orb.add(og, oc); og.position.y = oc.position.y = 0.8; this.orb.visible = false;
+    // Vòng ngắm Bừng Sáng (nằm trên mặt đất)
     this.reticle = new THREE.Group();
     this.reticle.add(V.ring(0.85, 0.95, 0xffd35a, { additive: true, order: V.ORDER.over }), V.ring(0.4, 0.46, 0xfff0b0, { additive: true, order: V.ORDER.over }), V.disc(0.08, 0xffffff, { additive: true, order: V.ORDER.over }));
     for (let i = 0; i < 4; i++) { const t = V.rect(0.3, 0.07, 0xffd35a, { additive: true, order: V.ORDER.over }); t.position.set(Math.cos(i * 1.5708) * 1.15, 0, Math.sin(i * 1.5708) * 1.15); t.rotation.y = -i * 1.5708; this.reticle.add(t); }
     this.reticle.visible = false;
-    sc.add(this.shadow, this.aura, this.bodyRoot, this.orb, this.reticle);
+    sc.add(this.shadow, this.aura, this.up, this.orb, this.reticle);
     this.syncVisual(0);
   }
+  // góc của hướng (dx,dz) trên màn hình (z bị nén theo góc nghiêng camera)
+  screenAngle(dx, dz) { return Math.atan2(-dz * Math.sin(V.VIEW.pitch), dx); }
   syncVisual(dt) {
-    const L = this.lift, p = this.pos;
-    this.bodyRoot.position.set(p.x, 0, p.z - L * 1.4); this.bodyRoot.scale.setScalar(1 + 0.35 * L);
+    const L = this.lift, p = this.pos, f = this.face;
+    const ax = Math.abs(f.x), az = Math.abs(f.z);
+    const view = az > ax * 1.2 ? (f.z > 0 ? 'front' : 'back') : 'side';
+    if (Math.abs(f.x) > 0.2) this.flip = f.x < 0 ? -1 : 1; this.flip = this.flip || 1;
+    this.body.material.map = this.tex[view]; this.body.scale.x = view === 'side' ? this.flip : 1;
+    const bob = this.moving ? Math.abs(Math.sin(this.walkT * 12)) * 0.06 : Math.sin(performance.now() / 380) * 0.012;
+    this.up.position.set(p.x, L * 1.8 + bob, p.z); this.up.scale.setScalar(1 + 0.2 * L);
+    V.setOrder(this.up, V.depthOrder(p.z));
     this.shadow.position.set(p.x, 0, p.z); this.shadow.scale.setScalar(1 - 0.25 * L); this.shadow.material.opacity = 0.35 - 0.15 * L;
-    this.aura.position.set(p.x, 0, p.z - L * 1.4); this.orb.position.set(p.x, 0, p.z);
-    const target = V.angleOf(this.face.x, this.face.z);
-    this.angle += wrapAngle(target - this.angle) * Math.min(1, dt * 22);
-    this.dir.rotation.y = this.angle;
-    const bob = this.moving ? Math.sin(this.walkT * 12) * 0.04 : Math.sin(performance.now() / 380) * 0.015;
-    this.dir.scale.set(1 + bob, 1, 1 - bob);
-    // vung kiếm
-    const s = this.combo.swing;
-    this.pivot.rotation.y = s ? this.restAngle + s.sign * (1.5 - 3.0 * ease(Math.min(1, s.t / (s.dur * 0.75)))) : this.restAngle;
-    this.bodyRoot.visible = !this.dash;
-    this.orb.visible = !!this.dash;
-    for (const f of this.flashables) f.m.color.copy(this.flashT > 0 ? WHITE_C : f.base);
+    this.aura.position.set(p.x, 0, p.z); this.orb.position.set(p.x, 0, p.z);
+    // kiếm: tay đổi bên theo hướng nhìn; vung quanh hướng nhìn trên màn hình
+    const sa = this.screenAngle(f.x, f.z), hx = view === 'back' ? -0.32 : view === 'front' ? 0.32 : 0.3 * this.flip;
+    this.pivot.position.set(hx, 0.6, 0);
+    const rest = (view === 'side' ? this.flip : 1) > 0 ? -1.2 : -Math.PI + 1.2, s = this.combo.swing;
+    this.pivot.rotation.z = s ? sa + s.sign * (1.5 - 3.0 * ease(Math.min(1, s.t / (s.dur * 0.75)))) : rest;
+    this.up.visible = !this.dash; this.orb.visible = !!this.dash;
+    this.body.material.color.setScalar(this.flashT > 0 ? 4 : 1);
   }
 
   // ------------------------------------------------------------------ Tiện ích
@@ -102,7 +102,7 @@ export class Hero {
   hurt(dmg) {
     if (this.invuln || this.iframes > 0 || this.hp <= 0) return false;
     this.hp = Math.max(0, this.hp - dmg); this.iframes = 0.6; this.flashT = 0.12;
-    this.ctx.hooks.number(this.pos.x, this.pos.z - 0.8, dmg, false, true); this.ctx.hooks.shake(0.1);
+    this.ctx.hooks.number(this.pos.x, this.pos.z, dmg, false, true, 2); this.ctx.hooks.shake(0.1);
     return true;
   }
   heal(v) { this.hp = Math.min(this.stats.maxHp, this.hp + v); }
@@ -130,12 +130,12 @@ export class Hero {
     this.tryMove(a.x * S.lunge[i], a.z * S.lunge[i]);
     // vệt chém vàng
     const big = i === 2, m = V.arc(0.6, S.range[i] + 0.3, S.arcDeg[i], big ? 0xffe08a : 0xffc850, { additive: true, opacity: 0, order: V.ORDER.fx });
-    m.position.set(this.pos.x, 0, this.pos.z); m.rotation.y = V.angleOf(a.x, a.z) + c.swing.sign * 0.5; this.ctx.scene.add(m);
+    m.position.set(this.pos.x, 0.5, this.pos.z); m.rotation.y = V.angleOf(a.x, a.z) + c.swing.sign * 0.5; this.ctx.scene.add(m);
     let t = 0; const dur = S.recover[i] * 0.9, rot0 = m.rotation.y, face0 = V.angleOf(a.x, a.z);
     this.addFx((dt) => {
       t += dt; const k = t / dur;
       if (k >= 1) { V.kill(this.ctx.scene, m); return false; }
-      m.position.x = this.pos.x; m.position.z = this.pos.z;
+      m.position.x = this.pos.x; m.position.z = this.pos.z; m.position.y = 0.5;
       m.rotation.y = rot0 - c.swing.sign * 1.0 * ease(k) + 0 * face0; m.scale.setScalar(0.85 + 0.25 * k);
       m.material.opacity = (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8) * (big ? 1 : 0.8); return true;
     });
@@ -162,7 +162,7 @@ export class Hero {
     const o = { x: this.pos.x, z: this.pos.z };
     // tụ sáng trước khi bắn
     const charge = V.glow(1.8, 0xffe08a, { opacity: 0, order: V.ORDER.fx }); this.ctx.scene.add(charge); let t = 0;
-    this.addFx((dt) => { t += dt; const k = t / S.windup; if (k >= 1) { V.kill(this.ctx.scene, charge); return false; } charge.position.set(this.pos.x + a.x * 0.8, 0, this.pos.z + a.z * 0.8); charge.material.opacity = k; return true; });
+    this.addFx((dt) => { t += dt; const k = t / S.windup; if (k >= 1) { V.kill(this.ctx.scene, charge); return false; } charge.position.set(this.pos.x + a.x * 0.8, 0.8, this.pos.z + a.z * 0.8); charge.material.opacity = k; return true; });
     this.later(S.windup, () => this.fireBeam(o, a, S));
     return true;
   }
@@ -171,7 +171,7 @@ export class Hero {
     for (const e of this.alive()) if (distSeg(e.x, e.z, sx, sz, ex, ez) <= S.width / 2 + e.r) {
       e.hit(S.damage, { dx: a.x, dz: a.z, knock: 1.2 }); this.ctx.particles.burst(e.x, e.z, 14, 5, { size: 0.22 });
     }
-    const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = V.angleOf(a.x, a.z);
+    const g = new THREE.Group(); g.position.set(sx, 0.8, sz); g.rotation.y = V.angleOf(a.x, a.z);
     const wide = V.beam(1, S.width * 1.6, 0xffc040, { opacity: 0.7, order: V.ORDER.fx }), core = V.beam(1, S.width * 0.45, 0xffffff, { order: V.ORDER.fx + 1 });
     g.add(wide, core); g.scale.x = Math.max(len, 0.01); this.ctx.scene.add(g);
     for (let i = 0; i < 26; i++) { const d = Math.random() * len; this.ctx.particles.emit({ x: sx + a.x * d, z: sz + a.z * d, vx: rand(-1, 1) - a.x * 2, vz: rand(-1, 1) - a.z * 2, life: rand(0.3, 0.6), s0: 0.2, s1: 0, drag: 2 }); }
@@ -207,7 +207,7 @@ export class Hero {
     }
   }
   spawnTrail() {
-    const g = V.glow(1.5, 0xffd35a, { opacity: 0.8, order: V.ORDER.fx }); g.position.set(this.pos.x, 0, this.pos.z); this.ctx.scene.add(g); let t = 0;
+    const g = V.glow(1.5, 0xffd35a, { opacity: 0.8, order: V.ORDER.fx }); g.position.set(this.pos.x, 0.7, this.pos.z); this.ctx.scene.add(g); let t = 0;
     this.addFx((dt) => { t += dt; const k = t / 0.3; if (k >= 1) { V.kill(this.ctx.scene, g); return false; } g.material.opacity = 0.8 * (1 - k); g.scale.setScalar(1 - 0.5 * k); return true; });
   }
 
@@ -236,16 +236,17 @@ export class Hero {
   }
   skyBeam(x, z, S) {
     for (const e of this.alive()) if (Math.hypot(e.x - x, e.z - z) <= S.radius + e.r) e.hit(S.damage, { dx: e.x - x, dz: e.z - z, knock: 0.3 });
-    const sx = this.bodyRoot.position.x, sz = this.bodyRoot.position.z, dx = x - sx, dz = z - sz, len = Math.hypot(dx, dz) || 0.01;
-    const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = V.angleOf(dx, dz); g.scale.x = len;
-    const w = V.beam(1, 0.5, 0xffc040, { opacity: 0.8, order: V.ORDER.fx }), c = V.beam(1, 0.14, 0xffffff, { order: V.ORDER.fx + 1 }); g.add(w, c); this.ctx.scene.add(g);
-    const fl = V.glow(2.6, 0xfff0b0, { order: V.ORDER.fx + 1 }); fl.position.set(x, 0, z); this.ctx.scene.add(fl);
-    const rg = V.ring(0.6, 0.7, 0xffd35a, { additive: true, order: V.ORDER.fx }); rg.position.set(x, 0, z); this.ctx.scene.add(rg);
+    // cột sáng đứng thẳng rơi từ trời xuống chỗ ngắm
+    const col = V.upright(); col.position.set(x, 0, z);
+    const w = V.beam(7, 0.7, 0xffc040, { upright: true, opacity: 0.85, order: V.ORDER.fx }), c = V.beam(7, 0.22, 0xffffff, { upright: true, order: V.ORDER.fx + 1 });
+    w.rotation.z = c.rotation.z = Math.PI / 2; col.add(w, c); this.ctx.scene.add(col);
+    const fl = V.glow(2.6, 0xfff0b0, { order: V.ORDER.fx + 1 }); fl.position.set(x, 0.3, z); this.ctx.scene.add(fl);
+    const rg = V.ring(0.6, 0.7, 0xffd35a, { additive: true, order: V.ORDER.fx }); rg.position.set(x, 0.05, z); this.ctx.scene.add(rg);
     this.ctx.particles.burst(x, z, 12, 5, { size: 0.22, life: 0.5 });
     let t = 0; this.addFx((dt) => {
       t += dt; const k = t / 0.16;
-      if (k >= 1) { V.kill(this.ctx.scene, g); V.kill(this.ctx.scene, fl); V.kill(this.ctx.scene, rg); return false; }
-      g.children.forEach((q) => { q.material.opacity = 1 - k; }); fl.material.opacity = 1 - k; rg.scale.setScalar(1 + k * 1.6); rg.material.opacity = 1 - k; return true;
+      if (k >= 1) { V.kill(this.ctx.scene, col); V.kill(this.ctx.scene, fl); V.kill(this.ctx.scene, rg); return false; }
+      col.children.forEach((q) => { q.material.opacity = 1 - k; q.scale.y = 1 - k * 0.5; }); fl.material.opacity = 1 - k; rg.scale.setScalar(1 + k * 1.6); rg.material.opacity = 1 - k; return true;
     });
     this.ctx.hooks.shake(0.04);
   }

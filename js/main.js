@@ -7,11 +7,14 @@ import { Memory } from './memory.js';
 import { Particles, pointScale } from './particles.js';
 import { UI } from './ui.js';
 import { ARENAS } from './data/arenas.js';
-import { TRAINING } from './data/hero.js';
+import { TRAINING, CAMERA } from './data/hero.js';
+import * as V from './visuals.js';
 import { T } from './data/text.js';
 
 const $ = (id) => document.getElementById(id);
-const VIEW_HEIGHT = 9.5; // số đơn vị thế giới nhìn thấy theo chiều dọc màn hình
+const VIEW_HEIGHT = CAMERA.height; // số đơn vị nhìn thấy theo chiều dọc màn hình
+V.setPitch(CAMERA.pitchDeg);
+const PITCH = V.VIEW.pitch, SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
 
 THREE.ColorManagement.enabled = false; // màu giữ nguyên như đã chọn
 let renderer;
@@ -23,7 +26,6 @@ $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
-camera.up.set(0, 0, -1); // +x sang phải, +z xuống dưới màn hình
 const arena = new Arena(scene, ARENAS.training);
 const memory = new Memory();
 const particles = new Particles(scene, 1800);
@@ -31,14 +33,14 @@ const particles = new Particles(scene, 1800);
 // ---- Hiệu ứng chung (rung, dừng khung, chớp, số sát thương, chiếu tọa độ)
 const state = { shake: 0, hitstop: 0, flash: 0, paused: false };
 const tmp = new THREE.Vector3();
-const project = (x, z) => { tmp.set(x, 0, z).project(camera); return { x: (tmp.x * 0.5 + 0.5) * innerWidth, y: (-tmp.y * 0.5 + 0.5) * innerHeight }; };
+const project = (x, z, y = 0) => { tmp.set(x, y, z).project(camera); return { x: (tmp.x * 0.5 + 0.5) * innerWidth, y: (-tmp.y * 0.5 + 0.5) * innerHeight }; };
 const hooks = {
   shake: (m) => { state.shake = Math.max(state.shake, m); },
   hitstop: (t) => { state.hitstop = Math.max(state.hitstop, t); },
   flash: (v) => { state.flash = Math.max(state.flash, v); },
   project, toast: (t, ms) => UI.toast(t, ms),
-  number: (x, z, dmg, crit, hurt) => {
-    const p = project(x, z), el = document.createElement('div');
+  number: (x, z, dmg, crit, hurt, y = 1.6) => {
+    const p = project(x, z, y), el = document.createElement('div');
     el.className = 'dmg' + (crit ? ' crit' : '') + (hurt ? ' hurt' : ''); el.textContent = dmg;
     el.style.left = p.x + (Math.random() - 0.5) * 24 + 'px'; el.style.top = p.y + 'px';
     $('fx-layer').appendChild(el); el.addEventListener('animationend', () => el.remove());
@@ -84,7 +86,7 @@ function placeCamera(dt, snap) {
   const k = snap ? 1 : 1 - Math.pow(0.001, dt);
   cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k;
   const sx = (Math.random() - 0.5) * state.shake, sz = (Math.random() - 0.5) * state.shake;
-  camera.position.set(cam.x + sx, 30, cam.z + sz); camera.lookAt(cam.x + sx, 0, cam.z + sz); camera.updateMatrixWorld();
+  camera.position.set(cam.x + sx, 30 * SIN, cam.z + sz + 30 * COS); camera.lookAt(cam.x + sx, 0, cam.z + sz); camera.updateMatrixWorld();
 }
 
 let prCap = 2;
@@ -93,7 +95,7 @@ function resize() {
   renderer.setPixelRatio(1); renderer.setSize(Math.floor(w * pr), Math.floor(h * pr), false);
   renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   halfH = VIEW_HEIGHT / 2; halfW = halfH * (w / h);
-  camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.updateProjectionMatrix();
+  camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.far = 80; camera.updateProjectionMatrix();
   pointScale.value = (h * pr) / VIEW_HEIGHT;
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150));

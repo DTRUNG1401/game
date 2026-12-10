@@ -24,6 +24,13 @@ export class Arena {
     const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.LinearFilter;
     const floor = V.rect(w, d, 0xffffff, { map: tex, order: V.ORDER.ground }); floor.material.transparent = false;
     scene.add(floor);
+    // Tường phía sau (đứng thẳng, nhìn nghiêng thấy rõ chiều sâu)
+    const wc = document.createElement('canvas'); wc.width = w * 32; wc.height = 128; const wx = wc.getContext('2d');
+    wx.fillStyle = col.tileB; wx.fillRect(0, 0, wc.width, 128);
+    for (let r = 0; r < 4; r++) for (let q = 0; q < wc.width / 64 + 1; q++) { wx.fillStyle = (r + q) % 2 ? col.tileA : col.tileB; wx.fillRect(q * 64 - (r % 2) * 32, r * 32, 62, 30); }
+    wx.fillStyle = 'rgba(0,0,0,0.35)'; wx.fillRect(0, 96, wc.width, 32);
+    const back = V.rect(w, 3, 0xffffff, { map: new THREE.CanvasTexture(wc), upright: true, order: V.ORDER.ground + 1 }); back.material.transparent = false;
+    back.position.set(0, 1.5, -this.hd); scene.add(back);
     // Đuốc ở bốn góc cho ánh sáng ấm
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const g = V.glow(5, 0xffb347, { opacity: 0.35, order: V.ORDER.glow }); g.position.set(sx * (this.hw - 0.4), 0, sz * (this.hd - 0.4)); scene.add(g);

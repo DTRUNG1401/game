@@ -1,6 +1,6 @@
 # Người Giữ Ngọn Đèn
 
-Nhập vai hành động 2D nhìn từ trên xuống. Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera trực giao), HTML/CSS/JS thuần, không cần build.
+Nhập vai hành động 2D, góc nhìn nghiêng từ trên xuống (chỉnh `CAMERA.pitchDeg` trong `js/data/hero.js`: 90 = thẳng từ trên, nhỏ hơn = nhìn ngang hơn). Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`, camera trực giao), HTML/CSS/JS thuần, không cần build.
 Cần trình duyệt có WebGL. Mọi chữ trong game là tiếng Việt.
 
 ## Chạy thử
@@ -39,4 +39,4 @@ python3 -m http.server 8000   # rồi mở http://localhost:8000  (thêm ?touch=
 ## Mã nguồn (`js/`)
 
 `main.js` vòng lặp/camera · `hero.js` Trung và 4 kỹ năng · `enemy.js` kẻ địch · `arena.js` nền và va chạm · `memory.js` trạng thái ký ức ·
-`ui.js` giao diện · `visuals.js` hình khối (chỗ duy nhất cần sửa khi thay bằng ảnh) · `particles.js` hạt sáng vàng.
+`ui.js` giao diện · `visuals.js` + `sprites.js` hình khối và hình vẽ tạm (chỗ duy nhất cần sửa khi thay bằng ảnh) · `particles.js` hạt sáng vàng.
