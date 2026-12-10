@@ -21,7 +21,7 @@
   const zone = $('stick-zone');
   const base = $('stick-base');
   const knob = $('stick-knob');
-  const RADIUS = 46;
+  let RADIUS = 40;   // tính lại theo kích thước cần mỗi lần chạm (cần co theo màn hình)
   let stickId = null, ox = 0, oy = 0;
 
   function placeBase(x, y) {
@@ -51,6 +51,7 @@
   zone.addEventListener('pointerdown', (e) => {
     if (stickId !== null) return;
     stickId = e.pointerId;
+    RADIUS = Math.max(24, base.offsetWidth * 0.42);
     try { zone.setPointerCapture(e.pointerId); } catch (_) { /* bỏ qua */ }
     ox = e.clientX; oy = e.clientY;
     placeBase(ox, oy);
@@ -127,6 +128,7 @@
     nameEl.textContent = name || '';
     box.hidden = false;
     UI.dialogOpen = true;
+    document.body.classList.add('talking');
     typeLine();
   };
   UI.advance = function () {
@@ -136,6 +138,7 @@
     if (lineIdx < lines.length) { typeLine(); return; }
     box.hidden = true;
     UI.dialogOpen = false;
+    document.body.classList.remove('talking');
     const cb = doneCb;
     doneCb = null;
     if (cb) cb();

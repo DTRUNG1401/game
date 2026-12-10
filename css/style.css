@@ -9,6 +9,9 @@
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  /* kích thước điều khiển co theo chiều cao màn hình (điện thoại ngang chỉ cao ~300-420px) */
+  --stick: clamp(68px, 25vh, 96px);
+  --abtn: clamp(52px, 19vh, 72px);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -33,35 +36,35 @@ html, body {
 /* ---------- HUD ---------- */
 #hud {
   position: fixed;
-  top: calc(var(--safe-t) + 10px);
-  left: calc(var(--safe-l) + 12px);
+  top: calc(var(--safe-t) + 6px);
+  left: calc(var(--safe-l) + 8px);
   display: none;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px 4px 8px;
-  background: rgba(20, 24, 31, 0.78);
-  border: 2px solid #f4ecd0;
+  gap: 4px;
+  padding: 2px 8px 2px 5px;
+  background: rgba(20, 24, 31, 0.7);
+  border: 2px solid rgba(244, 236, 208, 0.85);
   border-radius: 4px;
   color: #f4ecd0;
   font-weight: bold;
-  font-size: clamp(14px, 4.4vh, 20px);
+  font-size: clamp(11px, 3.6vh, 15px);
   pointer-events: none;
   z-index: 5;
 }
-#hud img { image-rendering: pixelated; }
+#hud img { image-rendering: pixelated; width: clamp(14px, 4.6vh, 20px); height: clamp(14px, 4.6vh, 20px); }
 body.playing #hud { display: flex; }
 
 #toast {
   position: fixed;
-  top: calc(var(--safe-t) + 10px);
+  top: calc(var(--safe-t) + 6px);
   left: 50%;
   transform: translate(-50%, -140%);
-  padding: 6px 14px;
+  padding: 3px 10px;
   background: var(--panel);
-  border: 3px solid var(--panel-edge);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+  border: 2px solid var(--panel-edge);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
   font-weight: bold;
-  font-size: clamp(13px, 4vh, 18px);
+  font-size: clamp(11px, 3.6vh, 16px);
   text-align: center;
   pointer-events: none;
   opacity: 0;
@@ -74,41 +77,43 @@ body.playing #hud { display: flex; }
 /* ---------- Hộp thoại ---------- */
 #dialog {
   position: fixed;
-  left: 50%;
-  bottom: calc(var(--safe-b) + 14px);
-  transform: translateX(-50%);
-  /* chừa chỗ hai bên để không che joystick và nút A */
-  width: min(calc(100vw - 2 * (max(var(--safe-l), var(--safe-r)) + 150px)), 720px);
-  min-width: min(320px, 94vw);
-  min-height: 27vh;
-  padding: 10px 16px 14px;
+  /* trải gần hết chiều ngang, chỉ chừa chỗ cho nút A bên phải */
+  left: calc(var(--safe-l) + 10px);
+  right: calc(var(--safe-r) + var(--abtn) + 36px);
+  max-width: 760px;
+  margin: 0 auto;
+  bottom: calc(var(--safe-b) + 8px);
+  padding: 5px 12px 8px;
   background: var(--panel);
-  border: 4px solid var(--panel-edge);
-  outline: 3px solid var(--panel);
-  outline-offset: -8px;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
-  font-size: clamp(14px, 4.6vh, 22px);
-  line-height: 1.35;
+  border: 3px solid var(--panel-edge);
+  outline: 2px solid var(--panel);
+  outline-offset: -6px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  font-size: clamp(12px, 4vh, 18px);
+  line-height: 1.25;
+  max-height: 36vh;
+  overflow: hidden;
   z-index: 8;
   cursor: pointer;
 }
+body:not(.touch) #dialog { right: calc(var(--safe-r) + 10px); }
 #dialog[hidden] { display: none; }
 #dialog-name {
   display: inline-block;
-  margin: -22px 0 6px -6px;
-  padding: 1px 10px;
+  margin: -16px 0 3px -6px;
+  padding: 0 8px;
   background: var(--accent);
-  border: 3px solid var(--panel-edge);
+  border: 2px solid var(--panel-edge);
   font-weight: bold;
-  font-size: 0.8em;
+  font-size: 0.78em;
 }
 #dialog-name:empty { display: none; }
-#dialog-text { white-space: pre-wrap; padding-right: 20px; }
+#dialog-text { white-space: pre-wrap; padding-right: 16px; }
 #dialog-next {
   position: absolute;
-  right: 16px;
-  bottom: 10px;
-  font-size: 0.8em;
+  right: 14px;
+  bottom: 6px;
+  font-size: 0.75em;
   animation: blink 0.8s steps(2) infinite;
 }
 @keyframes blink { 50% { opacity: 0; } }
@@ -126,38 +131,39 @@ body.touch.playing #controls { display: block; }
 }
 #stick-base {
   position: fixed;
-  left: calc(var(--safe-l) + 96px);
-  top: calc(100% - 92px - var(--safe-b));
-  width: 104px; height: 104px;
+  left: calc(var(--safe-l) + 18px + var(--stick) / 2);
+  top: calc(100% - 16px - var(--safe-b) - var(--stick) / 2);
+  width: var(--stick); height: var(--stick);
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: rgba(244, 236, 208, 0.14);
-  border: 3px solid rgba(244, 236, 208, 0.45);
+  background: rgba(244, 236, 208, 0.1);
+  border: 2px solid rgba(244, 236, 208, 0.35);
   pointer-events: none;
   z-index: 4;
-  transition: background 0.1s;
+  transition: background 0.1s, opacity 0.15s;
 }
-#stick-base.active { background: rgba(244, 236, 208, 0.26); border-color: rgba(244, 236, 208, 0.8); }
+body.talking #stick-base { opacity: 0; } /* đang nói chuyện thì ẩn cần để đỡ chật */
+#stick-base.active { background: rgba(244, 236, 208, 0.22); border-color: rgba(244, 236, 208, 0.7); }
 #stick-knob {
   position: absolute;
   left: 50%; top: 50%;
-  width: 46px; height: 46px;
+  width: 44%; height: 44%;
   margin: 0;
   border-radius: 50%;
-  background: rgba(244, 236, 208, 0.7);
-  border: 3px solid rgba(42, 31, 20, 0.7);
+  background: rgba(244, 236, 208, 0.6);
+  border: 2px solid rgba(42, 31, 20, 0.6);
   transform: translate(-50%, -50%);
 }
 #btn-a {
   position: fixed;
-  right: calc(var(--safe-r) + 40px);
-  bottom: calc(var(--safe-b) + 36px);
-  width: 84px; height: 84px;
+  right: calc(var(--safe-r) + 20px);
+  bottom: calc(var(--safe-b) + 18px);
+  width: var(--abtn); height: var(--abtn);
   border-radius: 50%;
-  background: rgba(232, 184, 74, 0.55);
-  border: 4px solid rgba(244, 236, 208, 0.7);
+  background: rgba(232, 184, 74, 0.4);
+  border: 3px solid rgba(244, 236, 208, 0.6);
   color: #fff;
-  font: bold 32px var(--font);
+  font: bold calc(var(--abtn) * 0.4) var(--font);
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
   touch-action: none;
   z-index: 4;
@@ -165,7 +171,7 @@ body.touch.playing #controls { display: block; }
 }
 #btn-a.down { background: rgba(232, 184, 74, 0.9); transform: scale(0.94); }
 #btn-a.hint { animation: pulse 0.9s ease-in-out infinite; background: rgba(232, 184, 74, 0.85); }
-@keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(232, 184, 74, 0.25); } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(232, 184, 74, 0.25); } }
 
 /* ---------- Màn hình bắt đầu ---------- */
 #title {
@@ -180,23 +186,23 @@ body.touch.playing #controls { display: block; }
 body.playing #title { display: none; }
 .title-card {
   text-align: center;
-  padding: 18px 28px 20px;
+  padding: clamp(8px, 4vh, 18px) clamp(16px, 4vw, 28px) clamp(10px, 4.5vh, 20px);
   background: var(--panel);
-  border: 5px solid var(--panel-edge);
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.5);
-  max-width: 88vw;
+  border: 4px solid var(--panel-edge);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.5);
+  max-width: 90vw;
 }
 .title-card h1 {
   margin: 0;
-  font-size: clamp(30px, 11vh, 56px);
+  font-size: clamp(26px, 10vh, 52px);
   color: #2f7d3a;
   text-shadow: 3px 3px 0 var(--panel-edge);
   letter-spacing: 2px;
 }
-.title-card .sub { margin: 4px 0 14px; font-size: clamp(12px, 3.6vh, 16px); }
+.title-card .sub { margin: 2px 0 clamp(6px, 3vh, 14px); font-size: clamp(11px, 3.4vh, 15px); }
 #btn-start {
-  font: bold clamp(16px, 5vh, 24px) var(--font);
-  padding: 8px 30px;
+  font: bold clamp(15px, 4.8vh, 22px) var(--font);
+  padding: clamp(5px, 2vh, 8px) 28px;
   background: var(--accent);
   color: var(--ink);
   border: 4px solid var(--panel-edge);
@@ -204,7 +210,7 @@ body.playing #title { display: none; }
   cursor: pointer;
 }
 #btn-start:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
-.help { margin: 12px 0 0; font-size: clamp(11px, 3.2vh, 14px); opacity: 0.85; }
+.help { margin: clamp(6px, 3vh, 12px) 0 0; font-size: clamp(10px, 3vh, 13px); opacity: 0.85; }
 .touch-only { display: none; }
 body.touch .touch-only { display: block; }
 body.touch .desk-only { display: none; }

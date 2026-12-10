@@ -2,7 +2,7 @@
   'use strict';
 
   const { TILE, T, SOLID, UI, world } = G;
-  const VIEW_W = 352, VIEW_H = 176;          // 22 x 11 ô, tỉ lệ 2:1 vừa màn hình điện thoại ngang
+  const TILES_HIGH = 11;                     // muốn thấy khoảng 11 ô theo chiều dọc
   const SPEED = 72;                          // px/giây
   const REACH = 22;                          // khoảng cách tối đa để tương tác
   const SAVE_KEY = 'lang-xanh-save-v1';
@@ -38,6 +38,12 @@
       cam.setBounds(0, 0, world.MAP_W * TILE, world.MAP_H * TILE);
       cam.startFollow(this.player, true, 0.14, 0.14);
       cam.setRoundPixels(true);
+      // Khung game phủ kín màn hình (không viền đen); zoom nguyên để pixel luôn sắc nét
+      const applyZoom = () => {
+        cam.setZoom(Math.max(1, Math.round(this.scale.height / (TILES_HIGH * TILE))));
+      };
+      applyZoom();
+      this.scale.on('resize', applyZoom);
 
       UI.setGems(this.save.gems.length, world.GEMS.length);
       UI.onAction = () => this.doAction();
@@ -293,16 +299,28 @@
   const config = {
     type: Phaser.AUTO,
     parent: 'game',
-    width: VIEW_W,
-    height: VIEW_H,
+    width: '100%',
+    height: '100%',
     backgroundColor: '#14181f',
     pixelArt: true,
     roundPixels: true,
     autoFocus: false, // không tự gọi window.focus() (bị chặn khi nhúng trong khung iframe)
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scale: { mode: Phaser.Scale.RESIZE },
     physics: { default: 'arcade', arcade: { debug: /[?&]debug=1/.test(location.search) } },
     scene: [WorldScene],
   };
 
   G.game = new Phaser.Game(config);
+
+  // Khi xoay điện thoại hoặc đổi cỡ cửa sổ, Phaser (chế độ RESIZE) có lúc không áp dụng kích thước mới,
+  // nên chủ động làm mới. Gọi lại sau một lúc vì trình duyệt điện thoại cập nhật kích thước hơi trễ.
+  let resizeTimer = null;
+  const queueRefresh = () => {
+    clearTimeout(resizeTimer);
+    const run = () => G.game.scale.refresh();
+    resizeTimer = setTimeout(() => { run(); setTimeout(run, 350); }, 60);
+  };
+  window.addEventListener('resize', queueRefresh);
+  window.addEventListener('orientationchange', queueRefresh);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', queueRefresh);
 })(window.G = window.G || {});
