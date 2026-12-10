@@ -53,3 +53,11 @@ Cảm ứng: **chạm** nút chiêu = tự nhắm địch gần nhất; **giữ 
 - **Lao quang (L)**: bắn vệt sáng rồi dịch chuyển tới cuối vệt (8 thân người) hoặc dừng sát vật cản / tường; bất tử khi lao, chém mọi thứ trên đường.
 - **Bừng Sáng (I)**: bay 4,5 giây, kiếm chỉa xuống, bắn liên tục 3 tia vào vòng ngắm.
 Mọi số nằm trong `js/data/hero.js`.
+
+## Bản chơi đầy đủ (giai đoạn 2 đến 5)
+Màn hình đầu có 3 nút: **Chơi mới**, **Tiếp tục** (đọc bản lưu), **Sân tập** (như giai đoạn 1).
+- Cột đèn lồng có dấu hiệu lưu: lại gần bấm **E** (hoặc nút "Thắp đèn lồng") để hồi đầy máu, năng lượng và lưu game. Game cũng tự lưu khi vào chương và khi thắng boss.
+- Chương 0 Làng chài → 1 Thủy quốc (tia nảy thắp tinh thể mở cổng) → 2 Hỏa quốc (Diệp gia nhập, nhát chém cuối phóng sóng sáng) → 3 Thổ quốc (Trầm gia nhập, Lao quang để lại khiên sáng) → 4 Phong quốc (Vô Danh không thể hạ, cầm cự 60 giây, Bừng Sáng bay 6 giây) → 5 Đỉnh Nhật Lặn (thắp đèn của bà, chọn kết thúc).
+- 12 trang sổ tay rải trong các chương; nhặt đủ số trang thì ký ức tương ứng được khôi phục. Ký ức đã đốt đổi lời thoại và thế giới (xem `js/data/memories.js`).
+- 3 kết thúc: trả ánh sáng (thiếu trang), trả ánh sáng đủ 12 trang (nhớ tên Diệp), giữ ánh sáng.
+- Dữ liệu: `js/data/chapters.js` (chương, lời thoại, quái, phần thưởng, kết thúc), `js/data/enemies.js` (quái và boss), `js/story.js` (điều khiển cốt truyện), `js/save.js` (lưu game).

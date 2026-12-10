@@ -20,7 +20,7 @@ export class Hero {
   constructor(ctx, spawn) {
     this.ctx = ctx; this.stats = { ...HERO }; this.skills = structuredClone(SKILLS);
     this.pos = { x: spawn.x, z: spawn.z }; this.face = { x: 0, z: 1 }; this.flip = 1;
-    this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy; this.cd = [0, 0, 0, 0];
+    this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy; this.cd = [0, 0, 0, 0]; this.unlocked = [true, true, true, true]; this.upg = { wave: false, shield: false };
     this.state = 'free'; this.lock = 0; this.iframes = 0; this.invuln = false; this.lift = 0; this.flashT = 0;
     this.combo = { i: 0, window: 0, swing: null, queued: false };
     this.dash = null; this.fly = null; this.fx = []; this.timers = []; this.chan = null; this.pointK = 0; this.dead = false; this.respawnT = 0; this.spawn = { x: spawn.x, z: spawn.z }; this.walkT = 0; this.flyK = 0; this.hurtT = 0; this.cast = null; this.moving = false; this.runK = 0; this.combatK = 0; this.combatT = 0; this.speedK = 0; this.moveDir = { x: 0, z: 0 }; this.lastStep = 0;
@@ -112,6 +112,12 @@ export class Hero {
     this.dead = true; this.respawnT = 2.6; this.combo.swing = null; this.combo.queued = false; this.dash = null; this.fly = null; this.cast = null; this.endChannel(); this.state = 'free'; this.reticle.visible = false; this.lift = 0; this.invuln = false;
     this.ctx.hooks.toast(T.heroDown, 2400);
   }
+  // Đặt lại khi sang chương mới / sân mới
+  reset(spawn) {
+    this.endChannel(); this.pos.x = spawn.x; this.pos.z = spawn.z; this.spawn = { x: spawn.x, z: spawn.z }; this.face = { x: 1, z: 0 };
+    this.dead = false; this.state = 'free'; this.dash = null; this.fly = null; this.cast = null; this.lift = 0; this.invuln = false; this.lock = 0; this.iframes = 1; this.cd = [0, 0, 0, 0];
+    this.combo.swing = null; this.combo.queued = false; this.combo.window = 0; this.reticle.visible = false; this.hp = this.stats.maxHp; this.energy = this.stats.maxEnergy;
+  }
   heal(v) { this.hp = Math.min(this.stats.maxHp, this.hp + v); }
   restoreEnergy(v = this.stats.maxEnergy) { this.energy = Math.min(this.stats.maxEnergy, this.energy + v); }
 
@@ -136,6 +142,7 @@ export class Hero {
   useSkill(i, aim = { mode: 'key' }) {
     this.aimReq = aim; this.combatT = 1.5;   // vào tư thế chiến đấu
     if (this.hp <= 0 || this.dead) return false;
+    if (!this.unlocked[i]) { this.ctx.hooks.toast(T.skillLocked, 1400); return false; }
     if (i === 0) return this.slashSkill();
     if (this.state !== 'free' || this.lock > 0 || this.cd[i] > 0) return false;
     return [null, this.beamSkill, this.dashSkill, this.flightSkill][i].call(this);
@@ -176,8 +183,22 @@ export class Hero {
       e.hit(S.damage[i], { dx: dx / (d || 1), dz: dz / (d || 1), knock: S.knockback[i], crit: i === 2 }); n++;
       this.ctx.particles.burst(e.x - dx / (d || 1) * e.r, e.z - dz / (d || 1) * e.r, i === 2 ? 22 : 10, 5, { size: 0.2 });
     }
+    if (i === 2 && this.upg.wave) this.lightWave(a);
     if (n) { this.ctx.hooks.hitstop(i === 2 ? 0.09 : 0.05); this.ctx.hooks.shake(i === 2 ? 0.2 : 0.07); }
     else if (i === 2) this.ctx.hooks.shake(0.04);
+  }
+
+  // Nâng cấp chương 2: nhát chém cuối phóng sóng sáng bay thẳng
+  lightWave(a) {
+    const g = new THREE.Group(), arc = V.arc(0.3, 1.3, 120, 0xffe08a, { additive: true, opacity: 0.95 }); g.add(arc); g.position.set(this.pos.x + a.x, 0.6, this.pos.z + a.z); g.rotation.y = V.angleOf(a.x, a.z); this.ctx.scene.add(g);
+    const hit = new Set(); let d = 0;
+    this.addFx((dt) => {
+      const sp = 14 * dt; d += sp; g.position.x += a.x * sp; g.position.z += a.z * sp;
+      this.ctx.particles.emit({ x: g.position.x, z: g.position.z, vx: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.3, s0: 0.2, s1: 0 });
+      for (const e of this.alive()) if (!hit.has(e) && Math.hypot(e.x - g.position.x, e.z - g.position.z) < 1.3 + e.r) { hit.add(e); e.hit(15, { dx: a.x, dz: a.z, knock: 0.8, crit: true }); this.ctx.particles.burst(e.x, e.z, 10, 5, { size: 0.22 }); }
+      if (d > 10 || this.ctx.arena.blocked(g.position.x, g.position.z, 0.1, true)) { V.kill(this.ctx.scene, g); return false; }
+      return true;
+    });
   }
 
   // ------------------------------------------------------------------ 2) Tia sáng: tia kéo dài, chỉa kiếm ra trước
@@ -207,12 +228,12 @@ export class Hero {
     return segs;
   }
   endChannel() {
-    const c = this.chan; if (!c) return;
+    const c = this.chan; this.lastBeam = null; if (!c) return;
     for (const g of c.groups) V.kill(this.ctx.scene, g);
     this.chan = null; if (this.state === 'channel') { this.state = 'free'; this.lock = 0.1; }
   }
   updateChannel(dt) {
-    const c = this.chan, S = c.S; c.t += dt; this.combatT = 1.5;
+    const c = this.chan, S = c.S; c.t += dt; this.combatT = 1.5; this.lastBeam = null;
     const segs = this.beamPath(c.a, S.length, S.bounces), on = c.t >= S.windup;
     const grow = Math.min(1, (c.t - S.windup) / 0.1), fade = Math.max(0, Math.min(1, (S.duration - c.t) / 0.25)), w = (0.92 + 0.12 * Math.sin(c.t * 45)) * grow * fade;
     c.groups.forEach((g, k) => {
@@ -220,7 +241,7 @@ export class Hero {
       g.visible = true; g.position.set(sg.x0, 0.85, sg.z0); g.rotation.y = V.angleOf(sg.dx, sg.dz); g.scale.set(Math.max(sg.len, 0.01), 1, Math.max(w, 0.01) * S.width);
     });
     if (on) {
-      const P = this.ctx.particles;
+      this.lastBeam = segs; const P = this.ctx.particles;
       for (const sg of segs) { const d = Math.random() * sg.len; P.emit({ x: sg.x0 + sg.dx * d, z: sg.z0 + sg.dz * d, vx: rand(-1, 1), vz: rand(-1, 1), life: 0.35, s0: 0.18, s1: 0, drag: 2 }); if (sg.hit) P.emit({ x: sg.x1, z: sg.z1, vx: rand(-3, 3), vz: rand(-3, 3), life: 0.4, s0: 0.28, s1: 0, drag: 3 }); }
       c.tick -= dt;
       if (c.tick <= 0) {
@@ -268,8 +289,19 @@ export class Hero {
     this.ctx.particles.emit({ x: this.pos.x + rand(-0.2, 0.2), z: this.pos.z + rand(-0.2, 0.2), vx: -d.dx * 1.5, vz: -d.dz * 1.5, life: 0.4, s0: 0.3, s1: 0 });
     if (d.t >= d.dur || d.moved >= d.dist - 0.01) {
       this.state = 'free'; this.invuln = false; this.dash = null; this.lock = 0.06;
+      if (this.upg.shield) this.lightShield();
       this.ctx.particles.burst(this.pos.x, this.pos.z, 18, 4.5, { size: 0.26 });
     }
+  }
+  // Nâng cấp chương 3: Lao quang để lại khiên sáng, chặn đạn của quái trong 4 giây
+  lightShield() {
+    const sh = { x: this.pos.x, z: this.pos.z, r: 1.6, t: 4 }, ring = V.ring(1.4, 1.6, 0xffe08a, { additive: true }), fl = V.glow(3.4, 0xffd35a, { opacity: 0.35 });
+    ring.position.set(sh.x, 0.06, sh.z); fl.position.set(sh.x, 0.5, sh.z); this.ctx.scene.add(ring, fl); (this.ctx.shields ||= []).push(sh);
+    this.addFx((dt) => {
+      sh.t -= dt; ring.rotation.y += dt * 1.5; fl.material.opacity = 0.35 * Math.min(1, sh.t / 0.6) + 0.05 * Math.sin(sh.t * 12);
+      if (sh.t <= 0) { V.kill(this.ctx.scene, ring); V.kill(this.ctx.scene, fl); const i = this.ctx.shields.indexOf(sh); if (i >= 0) this.ctx.shields.splice(i, 1); return false; }
+      return true;
+    });
   }
   spawnTrail() {
     const g = V.glow(1.5, 0xffd35a, { opacity: 0.8 }); g.position.set(this.pos.x, 0.7, this.pos.z); this.ctx.scene.add(g); let t = 0;

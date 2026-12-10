@@ -74,7 +74,7 @@ const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Monster {
   constructor(ctx, typeId, x, z) {
-    const def = ENEMIES[typeId]; this.ctx = ctx; this.def = def; this.typeId = typeId; this.atk = def.attack;
+    const def = ENEMIES[typeId]; this.ctx = ctx; this.def = def; this.typeId = typeId; this.attacks = def.attacks || [def.attack]; this.atk = this.attacks[0]; this.floor = def.immortal ? 1 : 0;
     this.x = x; this.z = z; this.home = { x, z }; this.r = def.radius; this.max = def.hp; this.hp = def.hp; this.alive = true; this.boss = !!def.boss;
     this.face = { x: 0, z: 1 }; this.yaw = 0; this.ph = Math.random() * 6; this.state = 'idle'; this.t = 0; this.cd = 1; this.stun = 0; this.flashT = 0; this.hitU = 0;
     this.kx = 0; this.kz = 0; this.dead = 0; this.respawn = 0; this.showT = 0; this.spawnK = 0; this.moveK = 0; this.count = 0; this.hitDone = false;
@@ -96,9 +96,11 @@ export class Monster {
   // o: { dx, dz, knock, crit }
   hit(dmg, o = {}) {
     if (!this.alive) return;
+    if (this.shielded) { this.ctx.hooks.number(this.x, this.z, 0, false, false, this.r * 1.8 + 0.6); this.flashT = 0.05; return; }
     this.hp -= dmg; this.flashT = 0.12; this.showT = 4;
     this.ctx.hooks.number(this.x, this.z, dmg, !!o.crit, false, (this.def.fly || 0) + this.r * 1.8 + 0.6);
     this.ctx.particles.burst(this.x, this.z, 8, 3.5, { size: 0.18, life: 0.4 });
+    if (this.hp <= this.floor && this.floor) { this.hp = this.floor; if (this.ctx.onImmortal) this.ctx.onImmortal(this); }
     if (this.hp <= 0) { this.die(); return; }
     const k = (o.knock || 0.4) * (1 - this.def.knockResist);
     if (!this.def.armor) { this.state = 'hit'; this.t = 0; this.stun = 0.3; this.cd = Math.max(this.cd, 0.6); this.hitDone = true; }
@@ -109,7 +111,7 @@ export class Monster {
     this.alive = false; this.state = 'dead'; this.dead = 0; this.collider.r = 0; this.bar.style.display = 'none';
     this.ctx.particles.burst(this.x, this.z, 24, 5, { size: 0.3, life: 0.9, c0: [0.7, 0.35, 1, 1], c1: [0.4, 0.1, 0.7, 0] });
     this.ctx.hooks.hitstop(this.boss ? 0.15 : 0.07); this.ctx.hooks.shake(this.boss ? 0.4 : 0.12);
-    if (this.boss) this.ctx.hooks.toast(`${this.def.name} đã tan thành khói!`, 2200);
+    if (this.boss && !this.def.silentDeath) this.ctx.hooks.toast(`${this.def.name} đã tan thành khói!`, 2200);
   }
   smoke(dt, k) {   // tan thành khói: khói tím đen bốc lên từ thân quái
     const n = Math.round(60 * dt * (1 - k * 0.5)), h = (this.def.fly || 0.9) * 0.7;
@@ -117,11 +119,11 @@ export class Monster {
     if (Math.random() < 0.6) this.ctx.particles.emit({ x: this.x + rand(-this.r, this.r), z: this.z + rand(-this.r, this.r), vx: rand(-0.5, 0.5), vz: rand(-0.5, 0.5), life: 0.7, s0: 0.2, s1: 0, c0: [0.8, 0.4, 1, 1], c1: [0.5, 0.1, 0.8, 0] });
   }
 
-  startAttack() { this.state = 'attack'; this.t = 0; this.hitDone = false; this.count++; this.fx = this.atk.kind; this.cd = this.atk.cd; }
+  startAttack() { this.atk = this.attacks[this.count % this.attacks.length]; this.state = 'attack'; this.t = 0; this.hitDone = false; this.count++; this.fx = this.atk.kind; this.cd = this.atk.cd * (this.def.rage && this.hp < this.max * 0.5 ? 0.7 : 1); }
   atkLength() { const a = this.atk; return a.windup + (a.strike || 0.2) + a.recover; }
 
   update(dt) {
-    const h = this.hero(), a = this.atk, rig = this.rig;
+    const h = this.hero(), rig = this.rig; const a = this.state === 'attack' ? this.atk : this.attacks[this.count % this.attacks.length];
     if (!this.alive) {
       if (this.state === 'dead') {
         this.dead += dt / 1.2; this.smoke(dt, this.dead); this.hitU = 0;
@@ -144,7 +146,8 @@ export class Monster {
     else if (heroOk && dist < this.def.aggro) {
       this.setFace(dx, dz);
       const sp = this.def.speed;
-      if (a.kind === 'shoot') {              // dơi: bay lượn giữ khoảng cách, bắn từ xa
+      if (this.def.stand) { this.state = 'idle'; if (this.cd <= 0 && dist < a.range) this.startAttack(); }
+      else if (a.kind === 'shoot' && a.keep) {              // dơi: bay lượn giữ khoảng cách, bắn từ xa
         const [lo, hi] = a.keep, tang = Math.sin(performance.now() / 1400 + this.ph);
         let f = dist > hi ? 1 : dist < lo ? -1 : 0;
         this.move((dx / dist * f + (-dz / dist) * tang * 0.8) * sp * dt, (dz / dist * f + (dx / dist) * tang * 0.8) * sp * dt); moving = Math.abs(f) + 0.5;
@@ -170,7 +173,7 @@ export class Monster {
     if (a.kind === 'shoot' && this.t < W) this.setFace(dx, dz);
     const striking = this.t >= W && this.t < W + S;
     const heroIn = (rad) => h.hp > 0 && Math.hypot(h.pos.x - this.x, h.pos.z - this.z) < rad + 0.38;
-    const leap = (this.typeId === 'wolf') || (this.boss && this.count % 3 === 0);
+    const leap = (this.typeId === 'wolf') || (this.boss && a.leap && this.count % 3 === 0);
     if (a.kind === 'pounce' || (a.kind === 'swipe' && leap)) {
       if (striking) {                                        // bật người ra trước
         const l = (a.leap || 3) / S * dt; this.move(this.face.x * l, this.face.z * l);
@@ -192,7 +195,8 @@ export class Monster {
     } else if (a.kind === 'shoot') {
       if (!this.hitDone && this.t >= W) {
         this.hitDone = true; const sx = this.x + this.face.x * 0.8, sz = this.z + this.face.z * 0.8, tx = h.pos.x - sx, tz = h.pos.z - sz, l = Math.hypot(tx, tz) || 1;
-        this.ctx.shoot(sx, (this.def.fly || 1) , sz, tx / l, tz / l, a.projSpeed, a.damage);
+        const n = a.fan || 1, base = Math.atan2(tz, tx);
+        for (let i = 0; i < n; i++) { const an = base + (n > 1 ? (i - (n - 1) / 2) * (a.fanDeg || 18) * Math.PI / 180 : 0); this.ctx.shoot(sx, (this.def.fly || 1.4), sz, Math.cos(an), Math.sin(an), a.projSpeed, a.damage); }
       }
     }
     if (this.t >= tot) { this.state = 'idle'; this.t = 0; }
@@ -206,7 +210,7 @@ export class Monster {
     const want = Math.atan2(this.face.x, this.face.z); this.yaw += wrapA(want - this.yaw) * (1 - Math.exp(-dt * 12));
     this.place(); rig.root.rotation.y = this.yaw;
     const a = this.atk, tot = this.atkLength(), st = this.state === 'attack' ? 'attack' : this.state === 'hit' ? 'hit' : this.state === 'dead' ? 'dead' : this.moveK > 0.2 ? 'walk' : 'idle';
-    const s = { dt, time: performance.now() / 1000, ph: this.ph, move: this.moveK, state: st, u: st === 'attack' ? Math.min(1, this.t / tot) : 0, hit: this.hitU, dead: Math.min(1, this.dead) };
+    const s = { dt, time: performance.now() / 1000, ph: this.ph, move: this.moveK, state: st, kind: this.atk.kind, u: st === 'attack' ? Math.min(1, this.t / tot) : 0, hit: this.hitU, dead: Math.min(1, this.dead) };
     if (st === 'attack') {   // đổi thời gian thật (gồng/ra đòn/thu về) sang các mốc của hoạt ảnh trong rig
       const [k1, k2] = a.keys || [0.4, 0.6], W = a.windup, S = a.strike || 0.2, t = this.t;
       s.u = t < W ? (t / W) * k1 : t < W + S ? k1 + ((t - W) / S) * (k2 - k1) : Math.min(1, k2 + ((t - W - S) / a.recover) * (1 - k2));
@@ -226,12 +230,14 @@ export class EnemyShots {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: V.glowTex(), color: 0xc02a70, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.95 })); halo.scale.setScalar(1.3);
     g.add(core, halo); g.position.set(x, y, z); this.ctx.scene.add(g); this.list.push({ g, x, y, z, dx, dz, speed, damage, t: 0 });
   }
+  clear() { for (const s of this.list) this.ctx.scene.remove(s.g); this.list.length = 0; }
   update(dt) {
     const h = this.ctx.hero, ar = this.ctx.arena;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const s = this.list[i]; s.t += dt; s.x += s.dx * s.speed * dt; s.z += s.dz * s.speed * dt; s.y = Math.max(0.9, s.y - dt * 0.6);
       s.g.position.set(s.x, s.y, s.z);
       this.ctx.smoke.emit({ x: s.x, z: s.z, y: s.y, vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3), vy: 0.2, life: 0.5, s0: 0.3, s1: 0.6, c0: [0.25, 0.1, 0.35, 0.7], c1: [0.1, 0.05, 0.15, 0] });
+      for (const sh of this.ctx.shields || []) if (Math.hypot(sh.x - s.x, sh.z - s.z) < sh.r) s.t = 99;
       let boom = s.t > 3 || Math.abs(s.x) > ar.hw || Math.abs(s.z) > ar.hd;
       if (!boom && h.hp > 0 && Math.hypot(h.pos.x - s.x, h.pos.z - s.z) < 0.6 && Math.abs(s.y - (h.pos.y || 0) - 1.1) < 1.3) { h.hurt(s.damage); boom = true; }
       if (boom) { this.ctx.particles.burst(s.x, s.z, 14, 4, { size: 0.25, c0: [0.9, 0.3, 0.7, 1], c1: [0.5, 0.1, 0.4, 0] }); this.ctx.scene.remove(s.g); this.list.splice(i, 1); }

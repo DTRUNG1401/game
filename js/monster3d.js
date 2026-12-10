@@ -170,4 +170,66 @@ export function makeBear() {
   });
 }
 
-export const RIGS = { wolf: () => makeWolf(false), bat: makeBat, bear: makeBear, wolfKing: () => makeWolf(true) };
+
+// ---------------------------------------------------------------- Boss hình người (Đại tư tế, Tướng Hỏa, Vua Thổ, Vô Danh)
+// o: { scale, robe, trim, skin, helm: 'hood'|'crown'|'horns'|'helm'|'none', weapon: 'staff'|'blade'|'hammer'|'none', glow, big, cape }
+export function makeBiped(o = {}) {
+  const { mats, outline, part, at, grp } = kit();
+  const root = new THREE.Group(), sc = o.scale || 1.6, model = grp(0, 0, 0, root); model.scale.setScalar(sc);
+  const robe = o.robe ?? 0x2a3a7a, trim = o.trim ?? 0xd4b04a, skin = o.skin ?? 0xc9a88a, glow = o.glow ?? 0x66ccff;
+  const hips = grp(0, 0.95, 0, model), torso = grp(0, 0.1, 0, hips);
+  torso.add(at(part(new THREE.CylinderGeometry(o.big ? 0.5 : 0.36, o.big ? 0.6 : 0.5, 0.95, 10), robe), 0, 0.45, 0));
+  torso.add(at(part(new THREE.BoxGeometry(o.big ? 1.3 : 0.9, 0.2, o.big ? 0.8 : 0.6), trim, { noOutline: true }), 0, 0.92, 0));   // vai / giáp vai
+  const belt = part(new THREE.CylinderGeometry(0.52, 0.52, 0.1, 10), trim, { noOutline: true }); belt.position.set(0, 0.08, 0); torso.add(belt);
+  const skirt = part(new THREE.CylinderGeometry(0.5, 0.78, 0.9, 10), robe); skirt.position.set(0, -0.35, 0); hips.add(skirt);
+  const head = grp(0, 1.12, 0, torso);
+  head.add(part(new THREE.SphereGeometry(0.27, 12, 10), skin));
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: glow })); e.position.set(sx * 0.1, 0.03, 0.23); head.add(e); }
+  if (o.helm === 'hood') { const h = part(new THREE.ConeGeometry(0.4, 0.75, 8), robe); h.position.set(0, 0.2, -0.04); head.add(h); }
+  else if (o.helm === 'crown') for (let i = 0; i < 5; i++) { const c = part(new THREE.ConeGeometry(0.07, 0.3, 4), trim, { noOutline: true }); const an = i * 1.2566; c.position.set(Math.cos(an) * 0.22, 0.34, Math.sin(an) * 0.22); head.add(c); }
+  else if (o.helm === 'horns') for (const sx of [-1, 1]) { const c = part(new THREE.ConeGeometry(0.1, 0.55, 5), 0x3a2018); c.position.set(sx * 0.2, 0.36, 0); c.rotation.z = -sx * 0.5; head.add(c); }
+  else if (o.helm === 'helm') { const h = part(new THREE.SphereGeometry(0.32, 10, 8, 0, 6.283, 0, 1.7), STEEL); h.position.y = 0.04; head.add(h); }
+  const arm = (sx) => {
+    const sh = grp(sx * (o.big ? 0.78 : 0.55), 0.85, 0, torso);
+    sh.add(at(part(new THREE.CapsuleGeometry(0.13, 0.4, 4, 8), robe), 0, -0.3, 0));
+    const el = grp(0, -0.6, 0, sh); el.add(at(part(new THREE.CapsuleGeometry(0.12, 0.38, 4, 8), robe), 0, -0.25, 0));
+    el.add(at(part(new THREE.SphereGeometry(0.13, 8, 8), skin), 0, -0.55, 0));
+    return { sh, el };
+  };
+  const aL = arm(1), aR = arm(-1);
+  const wp = grp(0, -0.55, 0, aR.el); let orb = null;
+  if (o.weapon === 'staff') { const st = part(new THREE.CylinderGeometry(0.04, 0.05, 2.4, 6), 0x4a3a2a); st.position.set(0, 0.3, 0); wp.add(st); orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: glow })); orb.position.set(0, 1.55, 0); wp.add(orb);
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })); h.scale.setScalar(1.4); orb.add(h); }
+  else if (o.weapon === 'blade') { const b = part(new THREE.BoxGeometry(0.1, 1.9, 0.22), 0xd8654a, { noOutline: false }); b.position.set(0, 0.7, 0.1); wp.add(b); const g = part(new THREE.BoxGeometry(0.1, 0.1, 0.5), trim); g.position.set(0, -0.15, 0.1); wp.add(g); }
+  else if (o.weapon === 'hammer') { const st = part(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 6), 0x4a3a2a); st.position.set(0, 0.4, 0.1); wp.add(st); const hd = part(new THREE.BoxGeometry(0.9, 0.6, 0.6), STEEL); hd.position.set(0, 1.3, 0.1); wp.add(hd); }
+  else if (o.weapon === 'lamp') { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0x9a6aff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })); h.scale.setScalar(2); h.position.y = 0.6; wp.add(h); }
+  wp.rotation.x = Math.PI / 2;  // vũ khí chỉ ra trước khi tay buông
+  const cape = part(new THREE.BoxGeometry(o.big ? 1.2 : 0.8, 1.5, 0.08), o.cape ?? 0x151522); cape.position.set(0, 0.35, -0.4); torso.add(cape);
+  const leg = (x) => { const g = grp(x, -0.1, 0, hips); g.add(at(part(new THREE.CapsuleGeometry(0.13, 0.5, 4, 8), DARK), 0, -0.5, 0)); return g; };
+  const lL = leg(0.2), lR = leg(-0.2);
+  return wrap(root, mats, outline, {
+    update(s) {
+      const { time, ph } = s, w = s.move, sn = Math.sin(ph);
+      let hy = 0.95 + Math.abs(sn) * 0.05 * w + Math.sin(time * 1.8) * 0.02, tx = 0.04 * w, ty = 0, aLf = -sn * 0.4 * w + 0.12, aRf = sn * 0.4 * w + 0.12, eL = 0.3, eR = 0.3, lf = sn * 0.5 * w, hx = 0, glowK = 0.4 + 0.2 * Math.sin(time * 3);
+      if (s.state === 'attack') {
+        const u = s.u, k = s.kind;
+        if (k === 'shoot') { aRf = kf(u, [[0, 0.1], [0.55, 2.4], [0.7, 1.5], [1, 0.1]]); aLf = kf(u, [[0, 0.1], [0.55, 2.0], [0.7, 1.4], [1, 0.1]]); tx = kf(u, [[0, 0], [0.55, -0.2], [0.7, 0.2], [1, 0]]); glowK = 1; }
+        else if (k === 'slam') { aRf = kf(u, [[0, 0.1], [0.65, 3.0], [0.8, 0.5], [1, 0.1]]); aLf = kf(u, [[0, 0.1], [0.65, 2.8], [0.8, 0.5], [1, 0.1]]); tx = kf(u, [[0, 0], [0.65, -0.35], [0.82, 0.5], [1, 0.05]]); hy -= kf(u, [[0, 0], [0.82, 0.25], [1, 0]]); }
+        else { aRf = kf(u, [[0, 0.1], [0.4, 2.6], [0.55, 0.8], [1, 0.1]]); ty = kf(u, [[0, 0], [0.4, 0.9], [0.55, -0.9], [1, 0]]); tx = 0.1; aLf = kf(u, [[0, 0.1], [0.4, -0.5], [1, 0.1]]); }
+      }
+      if (s.state === 'hit') { tx = -0.25 * s.hit; hx = -0.3 * s.hit; }
+      if (s.state === 'dead') { hy = lerp(hy, 0.5, s.dead); tx = 0.9 * s.dead; aLf = aRf = 1.0; }
+      hips.position.y = hy; torso.rotation.set(tx, ty, 0); head.rotation.x = hx;
+      aL.sh.rotation.x = -aLf; aR.sh.rotation.x = -aRf; aL.el.rotation.x = -eL; aR.el.rotation.x = -eR; lL.rotation.x = -lf; lR.rotation.x = lf; cape.rotation.x = 0.1 + 0.25 * w;
+      if (orb) orb.scale.setScalar(0.8 + glowK);
+      model.scale.setScalar(sc * (s.state === 'dead' ? 1 - 0.4 * s.dead : 1));
+    },
+  });
+}
+
+export const RIGS = { wolf: () => makeWolf(false), bat: makeBat, bear: makeBear, wolfKing: () => makeWolf(true),
+  priest: () => makeBiped({ scale: 1.55, robe: 0x2a4a8a, trim: 0x9fe8ff, helm: 'hood', weapon: 'staff', glow: 0x66ddff, cape: 0x16284a }),
+  general: () => makeBiped({ scale: 1.7, robe: 0x8a2a1a, trim: 0xffb04a, helm: 'horns', weapon: 'blade', glow: 0xffaa33, big: true, cape: 0x3a0e0a }),
+  earthKing: () => makeBiped({ scale: 1.9, robe: 0x6a5a3a, trim: 0xd9b25a, helm: 'crown', weapon: 'hammer', glow: 0xffd24a, big: true, cape: 0x3a2e1a }),
+  nameless: () => makeBiped({ scale: 1.7, robe: 0x14101c, trim: 0x8a6aff, helm: 'hood', weapon: 'lamp', glow: 0xb08aff, cape: 0x0a0812 }),
+  alpha: () => makeWolf(true) };

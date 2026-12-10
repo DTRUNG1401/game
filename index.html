@@ -21,6 +21,12 @@
   <button id="btn-memory" type="button"></button>
   <button id="btn-boss" type="button"></button>
   <div id="toast" role="status"></div>
+  <div id="objective"></div>
+  <div id="pagesinfo"></div>
+  <div id="guide"><i></i></div>
+  <button id="btn-act" type="button"></button>
+  <div id="banner"><b></b><span></span></div>
+  <div id="dialog"><b id="dl-who"></b><p id="dl-text"></p><i id="dl-next">&#9654;</i></div>
 
   <div id="controls">
     <div id="stick-zone"></div>
@@ -41,11 +47,16 @@
     <div class="row"><button id="mj-reset" type="button"></button><button id="mj-close" type="button"></button></div>
   </div></div>
 
+  <!-- Hỏi lựa chọn (kết thúc, v.v.) -->
+  <div id="ask" class="modal"><div class="card">
+    <h2 id="ask-title"></h2><p id="ask-text" class="hint"></p><div class="row" id="ask-btns"></div>
+  </div></div>
+
   <div id="title">
     <div class="title-card">
       <h1 id="t-name"></h1><p class="sub" id="t-stage"></p>
       <ul id="skill-list"></ul>
-      <button id="btn-start" type="button"></button>
+      <div class="title-actions"><button id="btn-start" type="button"></button><button id="btn-continue" type="button"></button><button id="btn-train" type="button"></button></div>
       <p class="help touch-only" id="t-help-touch"></p><p class="help desk-only" id="t-help-desk"></p>
     </div>
   </div>

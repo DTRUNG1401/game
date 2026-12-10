@@ -1,8 +1,11 @@
 /* Toàn bộ chữ hiển thị trong game (tiếng Việt). Sửa lời ở đây, không cần động vào mã. */
 export const T = {
   gameTitle: 'Người Giữ Ngọn Đèn',
-  stageTitle: 'Giai đoạn 1 · Sân tập',
-  start: 'Bắt đầu',
+  stageTitle: 'Bản chơi đầy đủ · Chương 0 đến 5',
+  start: 'Chơi mới',
+  continueGame: 'Tiếp tục',
+  training: 'Sân tập',
+  pagesLabel: 'Trang sổ',
   helpTouch: 'Xoay ngang điện thoại · Chạm giữ nửa trái màn hình để di chuyển',
   helpDesk: 'WASD: di chuyển · J K L I (hoặc phím 1-4): kỹ năng',
   rotate: 'Hãy xoay ngang điện thoại để chơi',
@@ -38,4 +41,5 @@ export const T = {
   bossHere: 'Sói Chúa đang ở đây rồi!',
   heroDown: 'Trung gục ngã... ánh sáng đang hồi lại.',
   heroBack: 'Trung đứng dậy.',
+  skillLocked: 'Chiêu này chưa mở.',
 };

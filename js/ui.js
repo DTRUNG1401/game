@@ -159,6 +159,7 @@ addEventListener('keydown', (e) => {
   UI.keys.add(e.code);
   if (!e.repeat && e.code in KEYMAP && UI.started && UI.onSkill) UI.onSkill(KEYMAP[e.code], { mode: 'key' });
   if (!e.repeat && e.code === 'KeyB' && UI.started && UI.onBoss) UI.onBoss();
+  if (!e.repeat && e.code === 'KeyE' && UI.started && UI.onAct) UI.onAct();
   if (!e.repeat && e.code === 'KeyM' && UI.started && UI.onJournal) UI.onJournal();
 });
 addEventListener('keyup', (e) => UI.keys.delete(e.code));
@@ -168,11 +169,12 @@ addEventListener('blur', () => UI.keys.clear());
 let toastT = null;
 UI.toast = (text, ms = 2600) => { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); };
 
-// ---- Màn hình bắt đầu
-$('t-name').textContent = T.gameTitle; $('t-stage').textContent = T.stageTitle; $('btn-start').textContent = T.start;
+// ---- Màn hình bắt đầu (Chơi mới / Tiếp tục / Sân tập)
+$('t-name').textContent = T.gameTitle; $('t-stage').textContent = T.stageTitle; $('btn-start').textContent = T.start; $('btn-continue').textContent = T.continueGame; $('btn-train').textContent = T.training;
 $('t-help-touch').textContent = T.helpTouch; $('t-help-desk').textContent = T.helpDesk; $('rotate-text').textContent = T.rotate;
 $('skill-list').innerHTML = SKILLS.map((s) => `<li><img src="${skillIcon(s.id)}" alt=""><b>${s.name}</b><span>${s.desc}</span><kbd>${s.key}</kbd></li>`).join('');
-$('btn-start').addEventListener('click', () => {
+function begin(mode) {
+  if (UI.started) return;
   if (isTouch) {
     try {
       const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen, p = req && req.call(el);
@@ -180,6 +182,36 @@ $('btn-start').addEventListener('click', () => {
       if (p && p.then) p.then(lock).catch(() => {}); else lock();
     } catch (_) { /* bỏ qua */ }
   }
-  UI.started = true; document.body.classList.add('playing'); if (UI.onStart) UI.onStart();
-});
+  UI.started = true; document.body.classList.add('playing'); if (UI.onStart) UI.onStart(mode);
+}
+$('btn-start').addEventListener('click', () => begin('new'));
+$('btn-continue').addEventListener('click', () => begin('continue'));
+$('btn-train').addEventListener('click', () => begin('training'));
+UI.setContinue = (ok) => { $('btn-continue').disabled = !ok; };
+
+// ---- Khóa ô kỹ năng, mục tiêu, trang sổ, mũi tên chỉ đường, nút tương tác, biểu ngữ
+UI.setLocked = (i, locked) => buttons[i].classList.toggle('locked', !!locked);
+UI.setObjective = (t) => { const el = $('objective'); el.textContent = t || ''; el.classList.toggle('on', !!t); };
+UI.setPages = (n, total) => { const el = $('pagesinfo'); el.textContent = n === null ? '' : `${T.pagesLabel}: ${n}/${total}`; el.classList.toggle('on', n !== null); };
+UI.setGuide = (ang) => { const el = $('guide'); el.classList.toggle('on', ang !== null); if (ang !== null) el.style.transform = `rotate(${ang}rad) translateX(${Math.min(innerWidth, innerHeight * 1.4) * 0.17}px)`; };
+UI.setAct = (label) => { const el = $('btn-act'); el.classList.toggle('on', !!label); if (label) el.textContent = label + (isTouch ? '' : ' (E)'); };
+$('btn-act').addEventListener('click', () => { if (UI.started && !UI.modal && UI.onAct) UI.onAct(); });
+let bannerT = null;
+UI.banner = (title, sub = '', ms = 3200) => { const el = $('banner'); el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub; el.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), ms); };
+
+// ---- Hội thoại (bấm / chạm / Space / Enter / E để sang câu kế)
+UI.openDialog = (lines, done) => {
+  let i = 0; const box = $('dialog');
+  UI.modal = true; UI.stick.x = UI.stick.y = 0; UI.keys.clear();
+  const show = () => { $('dl-who').textContent = lines[i].who; $('dl-text').textContent = lines[i].text; };
+  const next = () => { i++; if (i >= lines.length) { box.classList.remove('open'); UI.modal = false; choiceKeys = null; box.onclick = null; done && done(); } else show(); };
+  box.classList.add('open'); show(); box.onclick = next;
+  choiceKeys = (code) => { if (code === 'Space' || code === 'Enter' || code === 'KeyE') next(); };
+};
+// Hỏi lựa chọn: o = { title, text, options: [{ label, fn }] }
+UI.ask = (o) => {
+  const m = $('ask'); $('ask-title').textContent = o.title; $('ask-text').textContent = o.text; const row = $('ask-btns'); row.innerHTML = '';
+  UI.modal = true; UI.stick.x = UI.stick.y = 0; m.classList.add('open'); choiceKeys = () => {};
+  for (const op of o.options) { const b = document.createElement('button'); b.type = 'button'; b.textContent = op.label; b.onclick = () => { m.classList.remove('open'); UI.modal = false; choiceKeys = null; op.fn(); }; row.appendChild(b); }
+};
 document.addEventListener('contextmenu', (e) => e.preventDefault());
