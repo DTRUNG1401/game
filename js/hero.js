@@ -15,6 +15,8 @@ const SPEED = 4.4;
 const SUN = new THREE.Color(1.0, 0.96, 0.86);
 const rand = (a, b) => a + Math.random() * (b - a);
 
+const world_flames = (hero) => hero.world.flameTex;
+
 export class Hero {
   constructor(scene, world, hooks) {
     this.scene = scene; this.world = world; this.hooks = hooks;
@@ -33,12 +35,12 @@ export class Hero {
     const g = new THREE.PlaneGeometry(w, h);
     g.translate(0, h / 2 - 3 / A.PPU, 0);
     this.geo = g;
-    this.mat = new THREE.MeshBasicMaterial({ map: this.atlas.tex, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN.clone() });
+    this.mat = new THREE.MeshBasicMaterial({ map: this.atlas.tex, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN.clone().multiplyScalar(0.8) });
     this.mesh = new THREE.Mesh(g, this.mat);
     this.mesh.rotation.x = TILT;
     scene.add(this.mesh);
     this.shadow = world.blobShadow(0, 0, 0.7);
-    this.base = SUN.clone();
+    this.base = SUN.clone().multiplyScalar(0.8);
     world.tintables.push({ mesh: this.mesh, base: this.base });
 
     // Texture dùng chung cho hiệu ứng
@@ -57,11 +59,14 @@ export class Hero {
     this.dummyTex = A.makeDummy();
     DUMMY_SPOTS.forEach(([x, z]) => this.dummies.push(new Dummy(this, x, z)));
     // Năng lượng lửa: quầng sáng, vòng sáng dưới chân, đèn, tàn lửa
+    // Ngọn lửa nhỏ bốc quanh người (thay cho quầng sáng tròn)
     this.auraG = new THREE.Group(); this.auraG.rotation.x = -PITCH; scene.add(this.auraG);
-    this.aura = this.billboard(this.t.glow, 3.4, 0xff8a3a, 0.3); this.auraG.add(this.aura);
-    this.aura2 = this.billboard(this.t.glow, 1.7, 0xffd27a, 0.25); this.auraG.add(this.aura2);
-    this.footRing = this.flat(this.t.ring, 1.5, 0xff9a40, 0.4, 0.06); scene.add(this.footRing);
-    this.auraLight = new THREE.PointLight(0xff8a3a, 1.2, 6, 1.5); scene.add(this.auraLight);
+    this.wisps = [];
+    for (let i = 0; i < 4; i++) {
+      const m = this.billboard(world.flameTex[i % 4], 0.5, 0xffa860, 0);
+      this.auraG.add(m); this.wisps.push({ m, ph: i * 1.7, ox: [-0.34, 0.36, -0.18, 0.2][i], oy: [-0.1, -0.2, 0.55, 0.45][i] });
+    }
+    this.auraLight = new THREE.PointLight(0xff8a3a, 0.5, 5, 1.6); scene.add(this.auraLight);
     this.energy = 0.35; this.emberT = 0;
     this.maxEn = 100; this.en = 100;
     this.maxHp = 100; this.hp = 100; this.invuln = 0; this.sinceHit = 99; this.dead = false; this.deadT = 0;
@@ -388,19 +393,22 @@ export class Hero {
     const wantE = this.ultState ? 1 : this.dashState ? 0.85 : this.poseT > 0 ? 0.8 : this.moving ? 0.5 : 0.32;
     this.energy += (wantE - this.energy) * Math.min(1, dt * 6);
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 260);
-    const e = this.energy, py = this.pos.y;
-    this.auraG.position.set(this.pos.x, py + 1.0, this.pos.z + 0.05);
-    this.aura.material.opacity = 0.16 + 0.36 * e + 0.06 * pulse; this.aura.scale.setScalar(2.9 + 1.5 * e + 0.2 * pulse);
-    this.aura2.material.opacity = 0.14 + 0.3 * e; this.aura2.scale.setScalar(1.5 + 0.7 * e);
-    this.footRing.position.set(this.pos.x, py + 0.06, this.pos.z); this.footRing.material.opacity = 0.2 + 0.4 * e;
-    this.footRing.scale.setScalar(1.3 + 0.5 * e + 0.12 * pulse); this.footRing.rotation.z += dt * (0.8 + 2 * e);
-    this.auraLight.position.set(this.pos.x, py + 1.1, this.pos.z + 0.4); this.auraLight.intensity = 0.8 + 2.4 * e + 0.3 * pulse;
+    const e = this.energy, py = this.pos.y, tt = performance.now() / 1000;
+    this.auraG.position.set(this.pos.x, py + 0.7, this.pos.z + 0.05);
+    this.wisps.forEach((w, i) => {
+      const k = Math.floor(tt * 8 + w.ph) % 4, f = 0.6 + 0.4 * Math.sin(tt * 11 + w.ph * 3);
+      w.m.material.map = world_flames(this)[k];
+      w.m.position.set(w.ox * this.flip, w.oy + 0.1 * Math.sin(tt * 3 + w.ph), 0);
+      w.m.scale.set(0.34 + 0.3 * e, 0.5 + 0.5 * e, 1);
+      w.m.material.opacity = (0.06 + 0.3 * e) * f;
+    });
+    this.auraLight.position.set(this.pos.x, py + 1.1, this.pos.z + 0.4); this.auraLight.intensity = 0.2 + 1.0 * e;
     this.emberT -= dt;
     if (this.emberT <= 0) {
-      this.emberT = 0.09 - 0.07 * e;
+      this.emberT = 0.2 - 0.14 * e;
       this.sparks.emit({ x: this.pos.x + (Math.random() - 0.5) * 0.8, y: py + 0.2 + Math.random() * 1.0, z: this.pos.z + (Math.random() - 0.5) * 0.5,
         vx: (Math.random() - 0.5) * 0.5, vy: 0.7 + Math.random() * (0.8 + e), vz: (Math.random() - 0.5) * 0.3, life: 0.7 + Math.random() * 0.7,
-        s0: 0.08 + 0.05 * e, s1: 0.02, c0: [1, 0.78, 0.3, 1], c1: [1, 0.25, 0.05, 0], drag: 0.3 });
+        s0: 0.05 + 0.03 * e, s1: 0.01, c0: [1, 0.7, 0.3, 0.8], c1: [1, 0.25, 0.05, 0], drag: 0.3 });
     }
 
     // Hiệu ứng

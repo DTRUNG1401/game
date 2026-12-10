@@ -68,9 +68,9 @@ export const FW = 40, FH = 44;
 export const POSES = ['idle', 'idle2', 'walk0', 'walk1', 'walk2', 'walk3', 'slash0', 'slash', 'slash2', 'cast0', 'cast', 'dash'];
 export const DIRS = ['side', 'front', 'back'];
 const K = {
-  skin: '#ffd4a6', skinD: '#e0a074', hair: '#8a3416', hairL: '#e0772e', hairD: '#4a1a0c',
-  band: '#ff4a2a', bandD: '#b81e14', steel: '#c8d6f0', steelL: '#f4f9ff', steelD: '#7f93bf', steelDD: '#4a5a86',
-  tunic: '#e8402a', tunicD: '#9a1e1a', belt: '#6a3c1a', gold: '#ffcf3a', goldD: '#c8861a',
+  skin: '#f6c89c', skinD: '#e0a074', hair: '#8a3416', hairL: '#c8662a', hairD: '#4a1a0c',
+  band: '#e8402a', bandD: '#b81e14', steel: '#b4c2de', steelL: '#e2ecfa', steelD: '#7f93bf', steelDD: '#4a5a86',
+  tunic: '#d4382a', tunicD: '#9a1e1a', belt: '#6a3c1a', gold: '#f0bc3a', goldD: '#c8861a',
   pants: '#3a4a8a', pantsD: '#262f62', boot: '#6a3a1c', bootD: '#3a2010', glove: '#8a4a22',
   fire: '#ff8a2a', fireL: '#ffd35a', blade: '#fff0dc', bladeD: '#ffae74', eye: '#241526',
 };
