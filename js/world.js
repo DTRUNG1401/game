@@ -7,6 +7,7 @@ import { Particles, makeAmbient } from './fx.js';
 export const WORLD = { W: 100, D: 76, X0: -50, Z0: -52 };          // lưới ô 1x1, x -50..50, z -52..24
 export const PLAY = { xmin: -34, xmax: 34, zmin: -14.5, zmax: 15.5 };  // vùng được đi lại (làng ở giữa, đồi phía tây, cánh đồng phía đông, núi phía bắc)
 export const POND = { cx: 0, cz: -8, rx: 8.2, rz: 3.7 };
+export const PLAZA = { cx: -27.2, cz: -2.4, rx: 4.4, rz: 3.7 };   // sân thiền trên đồi phía tây (bằng phẳng)
 export const FIRE = new THREE.Vector3(-4.5, 0, 0.5);
 export const BRIDGE = { z: -8, half: 9.8, hw: 0.9, peak: 0.95 };
 export const DUMMY_SPOTS = [[6.2, 0.2], [8.6, -2.2], [8.9, 2.8], [4.4, -3.0]];
@@ -58,7 +59,12 @@ function hillH(wx, wz) {
   let h = 0;
   for (const [cx, cz, r, a] of HILLS) h += a * Math.exp(-((wx - cx) ** 2 + (wz - cz) ** 2) / (r * r));
   h *= Math.min(1, (-18 - wx) / 3);
-  h = qh(h); return h < 0.4 ? 0 : h;
+  h = qh(h); if (h < 0.4) h = 0;
+  const u = inEllipse(wx, wz, PLAZA);
+  if (u < 1) return 2.0;
+  if (u < 1.35) return Math.max(h, 1.6);
+  if (u < 1.8) return Math.max(h, 1.2);
+  return h;
 }
 const PEAKS = [[-26, -36, 15, 7], [-2, -44, 17, 8.5], [22, -40, 15, 7], [42, -32, 12, 6], [-44, -28, 11, 6], [10, -30, 9, 3.5], [-12, -32, 9, 3.5]];
 function mountainH(wx, wz, d) {
@@ -102,6 +108,22 @@ export function farmPlot(x, z) {
 }
 
 // ---------------------------------------------------------------- Texture mặt đất
+// Hoa văn sân thiền (mạn-đà-la): tâm sen, vòng đỏ, vòng vàng, chỗ ngồi, cánh sen, viền
+function plazaColor(wx, wz, r) {
+  const dx = (wx - PLAZA.cx) / PLAZA.rx, dz = (wz - PLAZA.cz) / PLAZA.rz;
+  const u = Math.hypot(dx, dz), a = Math.atan2(dz, dx);
+  const sand = ['#ead8a2', '#e2cc92', '#f0e0b0'][(r() * 3) | 0];
+  if (u > 0.94) return r() < 0.5 ? '#d9b36a' : '#c99b50';
+  if (u > 0.9) return '#a23838';
+  if (u > 0.8) { const k = Math.sin(a * 12); return k > 0.4 ? '#f2a94a' : k < -0.7 ? '#e8c66a' : sand; }
+  if (u > 0.76) return '#d8a030';
+  if (u > 0.62) return Math.sin(a * 8 + 0.4) > 0.55 ? '#f6e8c0' : '#f3e6bc';
+  if (u > 0.58) return '#d8a030';
+  if (u > 0.26) return Math.abs(Math.sin(a * 4)) < 0.12 ? '#e0b860' : sand;
+  if (u > 0.2) return '#a23838';
+  return u < 0.09 ? '#d8a030' : '#f4e4b0';
+}
+
 function paintGround() {
   const S = 20, [c, x] = A.cv(WORLD.W * S, WORLD.D * S), r = A.rng(4242);
   const greens = ['#a9d44a', '#8cc441', '#74b23e', '#5ea03a', '#488c36', '#38752f'];
@@ -124,6 +146,8 @@ function paintGround() {
         if (th > 6.6) col = ['#f4f8fc', '#e2eaf4', '#d0dcea', '#f8fbff'][(r() * 4) | 0];
         else if (th > 4.4) col = ['#7e8088', '#6c6e78', '#8e9096', '#5e6068'][(r() * 4) | 0];
         else col = ['#3d7d36', '#2f6a30', '#265a2c', '#4a8a3a'][Math.min(3, Math.floor((r() + (Math.sin(wx * 0.9) * 0.5 + 0.5)) * 2))];
+      } else if (inEllipse(wx, wz, PLAZA) < 1.0) { // sân thiền: cát vàng + hoa văn mạn-đà-la
+        col = plazaColor(wx, wz, r);
       } else if (farmPlot(wx, wz) >= 0 && dirtAmount(wx, wz) < -0.3) { // thửa ruộng
         const fp = farmPlot(wx, wz), P0 = PLOTS[fp];
         const ph = (((wz - P0.row0) / P0.sp) % 1 + 1) % 1, ridge = Math.min(ph, 1 - ph) < 0.32;   // luống đất thẳng hàng theo hàng cây
@@ -153,6 +177,7 @@ function paintGround() {
     const wx = WORLD.X0 + px / S, wz = WORLD.Z0 + py / S;
     const out = wx < PLAY.xmin || wx > PLAY.xmax || wz < PLAY.zmin || wz > PLAY.zmax;
     if (!out && farmPlot(wx, wz) >= 0) continue;
+    if (inEllipse(wx, wz, PLAZA) < 1.04) continue;
     if (inEllipse(wx, wz, POND) < 1.05) { if (r() < 0.3) { x.fillStyle = '#6f6c48'; x.fillRect(px, py, 2, 1); } continue; }
     const dirt = dirtAmount(wx, wz);
     if (dirt > 0.1) {
@@ -169,7 +194,7 @@ function paintGround() {
     const px = (r() * (c.width - 4)) | 0, py = (r() * (c.height - 4)) | 0;
     const wx = WORLD.X0 + px / S, wz = WORLD.Z0 + py / S;
     if (wx < PLAY.xmin || wx > PLAY.xmax || wz < PLAY.zmin || wz > PLAY.zmax) continue;
-    if (dirtAmount(wx, wz) > -0.3 || inEllipse(wx, wz, POND, 1.3) < 1 || farmPlot(wx, wz) >= 0) continue;
+    if (dirtAmount(wx, wz) > -0.3 || inEllipse(wx, wz, POND, 1.3) < 1 || farmPlot(wx, wz) >= 0 || inEllipse(wx, wz, PLAZA, 0.2) < 1) continue;
     const fc = flowerCols[(r() * 4) | 0];
     x.fillStyle = fc; x.fillRect(px + 1, py, 1, 3); x.fillRect(px, py + 1, 3, 1);
     x.fillStyle = '#ffeaa0'; x.fillRect(px + 1, py + 1, 1, 1);
@@ -445,7 +470,7 @@ export class World {
       const out = [];
       for (let t = 0; t < n * 6 && out.length < n; t++) {
         const x = PLAY.xmin + 0.5 + rnd() * (PLAY.xmax - PLAY.xmin - 1), z = PLAY.zmin + 0.5 + rnd() * (PLAY.zmax - PLAY.zmin - 0.5);
-        if (inEllipse(x, z, POND, 1.2) < 1 || dirtAmount(x, z) > -margin || Math.hypot(x - FIRE.x, z - FIRE.z) < 2.2 || farmPlot(x, z) >= 0 || nearHouse(x, z)) continue;
+        if (inEllipse(x, z, POND, 1.2) < 1 || inEllipse(x, z, PLAZA, 0.3) < 1 || dirtAmount(x, z) > -margin || Math.hypot(x - FIRE.x, z - FIRE.z) < 2.2 || farmPlot(x, z) >= 0 || nearHouse(x, z)) continue;
         out.push([x, z]);
       }
       return out;
@@ -481,7 +506,7 @@ export class World {
     [[-9.2, -3.6, 1.5], [8, -4.6, 1.3], [14, -1.4, 1.7], [-13.5, 8, 1.4], [3, 9.4, 1.1], [-1, -4.2, 0.9], [11.2, 8, 1.2], [-6.5, -4.8, 0.9], [-19.5, 3.6, 1.6], [-21.5, -6.4, 1.5], [18.5, 8.8, 1.2], [-25.2, 8.6, 1.3], [-32, 0.6, 1.5], [32.6, -9.6, 1.4], [-3.4, 13, 1.1], [6.6, 12.6, 1.2], [-10.6, -12.4, 1.2]].forEach(([x, z, s], i) => rock(x, z, s, i));
     // sỏi nhỏ rải rác (không cản đường)
     const pebbles = [];
-    for (let i = 0; i < 140; i++) { const x = PLAY.xmin + 1 + rnd() * (PLAY.xmax - PLAY.xmin - 2), z = PLAY.zmin + 1 + rnd() * (PLAY.zmax - PLAY.zmin - 2); if (inEllipse(x, z, POND, 1.1) < 1 || farmPlot(x, z) >= 0 || nearHouse(x, z)) continue; pebbles.push([x, z]); }
+    for (let i = 0; i < 140; i++) { const x = PLAY.xmin + 1 + rnd() * (PLAY.xmax - PLAY.xmin - 2), z = PLAY.zmin + 1 + rnd() * (PLAY.zmax - PLAY.zmin - 2); if (inEllipse(x, z, POND, 1.1) < 1 || inEllipse(x, z, PLAZA, 0.3) < 1 || farmPlot(x, z) >= 0 || nearHouse(x, z)) continue; pebbles.push([x, z]); }
     inst(A.makeRock(21, 14, 10, false), 0.7, 0.5, pebbles.slice(0, 70), [0.6, 1.2], 0, 0);
     inst(A.makeRock(22, 12, 9, true), 0.6, 0.45, pebbles.slice(70), [0.6, 1.2], 0, 0);
 
@@ -621,24 +646,45 @@ export class World {
 
     // đồi phía tây: vòng đá cổ, cây cô độc, đá, hoa
     const cx = -27.2, cz = -2.4;
-    // nhà sư ngồi thiền thành vòng quanh vị trưởng lão ở giữa
-    const NM = 8;
+    // nhà sư ngồi thiền thành vòng quanh vị trưởng lão ở giữa (có hoạt hình: thở, tụng kinh, cúi đầu, lắc nhẹ)
+    const NM = 8, ROBES = ['saffron', 'maroon', 'ochre', 'saffron', 'maroon', 'ochre', 'saffron', 'maroon'], SKINS = [0, 1, 2, 1, 0, 2, 1, 0];
+    const monk = (view, robe, opts, w, h, x, z, r, flip, ph) => {
+      const at = A.makeMonkAtlas(view, robe, opts); at.tex.repeat.set(1 / at.frames, 1);
+      const m = place(at.tex, w, h, x, z, { r, shadow: w * 0.62, dy: -0.1, vivid: true, flip });
+      m.userData.ph = ph; m.userData.at = at; m.userData.frame = -1; this.monks.push(m);
+      return m;
+    };
     for (let i = 0; i < NM; i++) {
       const a = (i / NM) * Math.PI * 2 + Math.PI / NM, sn = Math.sin(a), cs = Math.cos(a);
-      const x = cx + cs * 3.0, z = cz + sn * 2.5;
+      const x = cx + cs * 3.0, z = cz + sn * 2.5, sv = 0.95 + ((i * 37) % 7) * 0.012;
       const view = sn < -0.5 ? 'front' : sn > 0.5 ? 'back' : 'side';
-      const mk = place(A.makeMonk(view, i % 2 ? 'maroon' : 'saffron'), 1.6, 1.9, x, z, { r: 0.32, shadow: 1.0, dy: -0.12, vivid: true, flip: view === 'side' ? (cs > 0 ? 1 : -1) : 1 });
-      mk.userData.ph = i * 0.9; this.monks.push(mk);
+      monk(view, ROBES[i], { skin: SKINS[i], cushion: i % 2 ? 'gold' : 'maroon', tilt: [0, 1, -1, 0, 1, 0, -1, 1][i] }, 1.6 * sv, 2.05 * sv, x, z, 0.32, view === 'side' ? (cs > 0 ? 1 : -1) : 1, (i % 4) * 0.22 + (i >> 2) * 0.1);
     }
-    const eld = place(A.makeMonk('front', 'elder'), 2.0, 2.4, cx, cz - 0.1, { r: 0.45, shadow: 1.6, dy: -0.12, vivid: true }); eld.userData.ph = 0; this.monks.push(eld);
-    const halo = this.sprite(A.makeGlow('rgba(255,235,170,1)', 'rgba(255,205,120,0.4)'), 4.2, 4.2, { additive: true });
-    halo.material.opacity = 0.25; halo.position.set(cx, groundY(cx, cz) + 1.0, cz - 0.05); halo.rotation.x = -PITCH; scene.add(halo);
+    this.elder = monk('front', 'elder', { skin: 0, cushion: 'lotus' }, 2.0, 2.56, cx, cz - 0.1, 0.45, 1, 0);
+    // đồ cúng: lư hương ở giữa phía trước, hai bát sen hai bên
+    place(A.makeIncense(), 0.8, 1.04, cx, cz + 1.25, { r: 0.22, shadow: 0.6 });
+    place(A.makeLotusBowl(), 0.96, 0.8, cx - 1.35, cz + 0.8, { r: 0.22, shadow: 0.6 });
+    place(A.makeLotusBowl(), 0.96, 0.8, cx + 1.35, cz + 0.8, { r: 0.22, shadow: 0.6, flip: -1 });
+    this.incensePos = [cx, groundY(cx, cz) + 1.0, cz + 1.25];
+    const halo = this.sprite(A.makeGlow('rgba(255,235,170,1)', 'rgba(255,205,120,0.4)'), 4.4, 4.4, { additive: true });
+    halo.material.opacity = 0.2; halo.position.set(cx, groundY(cx, cz) + 1.1, cz - 0.05); halo.rotation.x = -PITCH; scene.add(halo); this.halo = halo;
+    // sóng âm lan ra mặt sân mỗi nhịp tụng kinh
+    this.chantRings = [];
+    const ringTex = A.makeRingTex();
+    for (let i = 0; i < 3; i++) {
+      const rg = this.sprite(ringTex, 1, 1, { additive: true });
+      rg.rotation.x = -Math.PI / 2; rg.position.set(cx, groundY(cx, cz) + 0.04, cz); rg.visible = false; rg.material.opacity = 0;
+      rg.material.polygonOffset = true; rg.material.polygonOffsetFactor = -2; rg.userData.age = 99;
+      scene.add(rg); this.chantRings.push(rg);
+    }
+    this.plazaC = [cx, cz]; this.lastBeat = -1;
+    this.motes = new Particles(scene, 80, true); this.incense = new Particles(scene, 50, false);
     const lone = this.sprite(this.treeTex[1], 3.4 * 1.5, 5.1 * 1.5); lone.position.set(-33.2, groundY(-33.2, -6.5), -6.5); lone.userData.phase = 2; scene.add(lone); this.sway.push(lone);
     this.circle(-33.2, -6.5, 0.8); this.blobShadow(-33.2, -6.3, 2.8);
     const lone2 = this.sprite(this.treeTex[0], 3.4 * 1.3, 5.1 * 1.3); lone2.position.set(-21.4, groundY(-21.4, -8.2), -8.2); lone2.userData.phase = 4; scene.add(lone2); this.sway.push(lone2);
     this.circle(-21.4, -8.2, 0.7); this.blobShadow(-21.4, -8.0, 2.4);
-    place(A.makeStump(), 1.0, 0.9, -24.8, 3.6, { r: 0.4, shadow: 0.6 }); place(A.makeStump(), 1.0, 0.9, -30.4, -5.2, { r: 0.4, shadow: 0.6 });
-    place(A.makeBarrel(), 1.0, 1.2, -25.6, -4.6, { r: 0.38, shadow: 0.6 });
+    place(A.makeStump(), 1.0, 0.9, -24.8, 3.6, { r: 0.4, shadow: 0.6 }); place(A.makeStump(), 1.0, 0.9, -32.2, -4.2, { r: 0.4, shadow: 0.6 });
+    place(A.makeBarrel(), 1.0, 1.2, -31.6, -5.6, { r: 0.38, shadow: 0.6 });
   }
 
   // --- Bầu trời, núi xa, mây, bóng mây
@@ -796,7 +842,41 @@ export class World {
     if (Math.random() < dt * 4) this.smoke.emit({ x: FIRE.x, y: 1.4, z: FIRE.z - 0.1, vx: 0.15, vy: 0.6, vz: -0.05, life: 3, s0: 0.5, s1: 1.8, c0: [0.62, 0.62, 0.6, 0.16], c1: [0.7, 0.7, 0.68, 0] });
     this.ember.update(dt); this.smoke.update(dt);
     // cây đung đưa, nắng lay động, bóng lá trôi
-    for (const m of this.monks) m.scale.y = 1 + Math.sin(t * 1.3 + m.userData.ph) * 0.022;
+    // nhà sư: chu kỳ 6s = hít vào → tụng kinh (miệng mấp máy, thỉnh thoảng cúi đầu) → thở ra → cúi chào
+    for (const m of this.monks) {
+      const T = (t + m.userData.ph) % 6, at = m.userData.at;
+      let f;
+      if (T < 0.6) f = 0; else if (T < 1.4) f = 1;
+      else if (T < 4.2) { const beat = Math.floor((T - 1.4) * 3.2); f = beat % 6 === 5 ? 3 : beat % 2 === 0 ? 2 : 1; }
+      else if (T < 4.9) f = 0; else if (T < 5.5) f = 4; else f = 5;
+      if (f !== m.userData.frame) { m.userData.frame = f; at.tex.offset.x = f / at.frames; }
+      m.rotation.z = Math.sin(t * 0.9 + m.userData.ph * 5) * 0.028;
+    }
+    // sóng âm + đom đóm vàng + khói hương quanh sân thiền
+    if (this.elder) {
+      const [pcx, pcz] = this.plazaC, T = t % 6, chanting = T > 1.4 && T < 4.2;
+      const beatIdx = Math.floor(t / 0.95);
+      if (chanting && beatIdx !== this.lastBeat) {
+        this.lastBeat = beatIdx;
+        const rg = this.chantRings.find((r) => r.userData.age > 2.8);
+        if (rg) { rg.userData.age = 0; rg.visible = true; }
+      }
+      for (const rg of this.chantRings) {
+        if (rg.userData.age > 2.8) { rg.visible = false; continue; }
+        rg.userData.age += dt; const k = rg.userData.age / 2.8;
+        rg.scale.set(1.6 + k * 8.4, (1.6 + k * 8.4) * 0.84, 1); rg.material.opacity = 0.26 * (1 - k) * (1 - k);
+      }
+      this.halo.material.opacity = 0.1 + 0.04 * Math.sin(t * 1.05) + (chanting ? 0.04 : 0);
+      if (Math.random() < dt * 9) {
+        const a = Math.random() * Math.PI * 2, rr = 0.6 + Math.random() * 2.8;
+        this.motes.emit({ x: pcx + Math.cos(a) * rr, y: groundY(pcx, pcz) + 0.3, z: pcz + Math.sin(a) * rr * 0.85, vx: (Math.random() - 0.5) * 0.12, vy: 0.22 + Math.random() * 0.25, vz: (Math.random() - 0.5) * 0.1, life: 3.2 + Math.random() * 1.6, s0: 0.1, s1: 0.03, c0: [1, 0.86, 0.45, 0.85], c1: [1, 0.7, 0.3, 0], drag: 0.1 });
+      }
+      if (Math.random() < dt * 5) {
+        const [ix, iy, iz] = this.incensePos;
+        this.incense.emit({ x: ix + (Math.random() - 0.5) * 0.18, y: iy, z: iz, vx: 0.03 + (Math.random() - 0.5) * 0.04, vy: 0.4, vz: 0, life: 3, s0: 0.1, s1: 0.5, c0: [0.95, 0.95, 0.9, 0.22], c1: [0.95, 0.95, 0.9, 0], drag: 0.3 });
+      }
+      this.motes.update(dt); this.incense.update(dt);
+    }
     for (const s of this.sway) s.rotation.z = Math.sin(t * 0.8 + s.userData.phase) * 0.012;
     for (const r of this.rays) r.material.opacity = 0.07 + 0.05 * Math.sin(t * 0.5 + r.userData.phase);
     this.dapple.offset.set(t * 0.004, t * 0.002);

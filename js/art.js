@@ -1176,65 +1176,179 @@ export function makeChickenAtlas(kind = 'white') {
   }, '#2a1c14');
 }
 
-// Nhà sư ngồi thiền (view: 'front' | 'back' | 'side'); pal: màu áo
-export const MONK_PAL = {
-  saffron: ['#f28a14', '#ffc24a', '#b3560c'],
-  maroon: ['#c02a2a', '#e85a4a', '#7a1414'],
-  elder: ['#fff0c4', '#ffffff', '#d4b878'],
+// ---------------------------------------------------------------- Nhà sư ngồi thiền (hoạt hình 6 khung)
+export const MONK_ROBES = {
+  saffron: ['#ef8a1e', '#ffc04e', '#a8540e'],
+  maroon: ['#b8302e', '#e2584a', '#701618'],
+  ochre: ['#e0a020', '#ffd65a', '#9a6a10'],
+  elder: ['#fff1cc', '#ffffff', '#cdb27a'],
 };
-export function makeMonk(view = 'front', pal = 'saffron') {
-  const [c, x] = cv(32, 38);
-  const [b, l, d] = MONK_PAL[pal], skin = '#e8b98a', skinD = '#b8825a', skinL = '#f6d4aa', dark = '#2a1a12', brown = '#4a2e1c';
-  const gold = pal === 'elder' ? '#d8a830' : '#f0c850', elder = pal === 'elder';
-  const side = view === 'side', front = view === 'front';
-  const ox = side ? -2 : 0; // thân nghiêng lệch sang trái
-  // chân khoanh: hai đầu gối + nếp áo
-  [[6, 26], [4, 28], [2, 30], [2, 30], [2, 30], [2, 30], [3, 29], [5, 27], [8, 24]].forEach(([x0, w], i) => {
-    R(x, x0 + (side ? -1 : 0), 26 + i, w, 1, i === 0 ? l : i > 6 ? d : b);
+export const MONK_SKIN = [
+  ['#f2bc90', '#ffd9b0', '#c88a62'],
+  ['#dc9e70', '#f2bc8e', '#a86c44'],
+  ['#bc7c54', '#d89c70', '#8a5232'],
+];
+const MONK_CUSHION = {
+  maroon: ['#a83030', '#e06050', '#5a1414', '#f0c050'],
+  gold: ['#d8a030', '#ffe080', '#8a5c14', '#fff0b0'],
+  lotus: ['#f4a0b8', '#ffd8e4', '#c0587a', '#fff0b0'],
+};
+// các khung: nhịp thở (lift), miệng tụng kinh (mouth), cúi đầu (bow), chuỗi hạt đung đưa (bead)
+export const MONK_FRAMES = [
+  { lift: 0, mouth: 0, bow: 0, bead: 0 },
+  { lift: 1, mouth: 0, bow: 0, bead: 0 },
+  { lift: 1, mouth: 1, bow: 0, bead: 0 },
+  { lift: 0, mouth: 1, bow: 1, bead: 1 },
+  { lift: 0, mouth: 0, bow: 1, bead: 1 },
+  { lift: 0, mouth: 0, bow: 0, bead: 1 },
+];
+const MFW = 32, MFH = 41;
+
+// viền màu (tối hơn chính màu vùng sát bên) thay vì viền đen, để không ra cảm giác tượng đá
+function tintOutline(g, x0, y0, w, h, k = 0.4) {
+  const d = g.getImageData(x0, y0, w, h).data;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : (y * w + x) * 4);
+  const edge = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (d[at(x, y) + 3] > 40) continue;
+    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
+      const j = at(x + dx, y + dy);
+      if (j >= 0 && d[j + 3] > 40) { edge.push([x, y, d[j], d[j + 1], d[j + 2]]); break; }
+    }
+  }
+  for (const [x, y, r, gg, b] of edge) { g.fillStyle = `rgb(${(r * k) | 0},${(gg * k * 0.85) | 0},${(b * k * 0.8) | 0})`; g.fillRect(x0 + x, y0 + y, 1, 1); }
+}
+
+function drawMonkFrame(g, ox, view, o, f) {
+  const [b, l, d] = o.robe, [sk, skL, skD] = o.skin, cu = o.cushion;
+  const back = view === 'back', side = view === 'side', front = view === 'front';
+  const lift = f.lift, bow = f.bow;
+  const dark = '#2a1812', brown = '#4a2e1c', blush = '#f2907c', lip = '#b4503c', lipD = '#7a2a22';
+  const gold = o.elder ? '#d8a030' : '#f6d060';
+  const rr = (x, y, w, h, col) => R(g, ox + x, y, w, h, col);
+  const pp = (x, y, col) => P(g, ox + x, y, col);
+  const sx = 0;
+  // --- đệm ngồi
+  rr(5, 35, 22, 1, cu[1]); rr(2, 36, 28, 1, cu[0]); rr(1, 37, 30, 1, cu[0]); rr(2, 38, 28, 1, cu[2]); rr(5, 39, 22, 1, cu[2]);
+  for (let k = 4; k < 29; k += 4) pp(k, 37, cu[3]);
+  // --- chân khoanh tròn
+  [[9, 15], [6, 21], [4, 25], [3, 27], [3, 27], [4, 25], [6, 21], [9, 15]].forEach(([x0, w], i) => {
+    const y = 29 + i, xx = x0 + (side ? -1 : 0);
+    rr(xx, y, w, 1, i === 0 ? l : i > 5 ? d : b);
+    if (i > 0 && i < 6) { rr(xx, y, 2, 1, l); rr(xx + w - 2, y, 2, 1, d); }
   });
-  R(x, 4, 28, 6, 1, l); R(x, 22, 28, 6, 1, l); R(x, 3, 31, 26, 1, d); R(x, 3, 32, 4, 1, d); R(x, 25, 32, 4, 1, d);
-  line(x, 10, 28, 15, 33, d, 1); line(x, 22, 28, 17, 33, d, 1);
-  if (front) { R(x, 10, 32, 5, 2, skin); R(x, 17, 32, 5, 2, skin); R(x, 10, 34, 5, 1, skinD); R(x, 17, 34, 5, 1, skinD); }
-  // thân áo
-  for (let i = 0; i < 13; i++) {
-    const w = (side ? 11 : 14) + (i > 8 ? 2 : 0), x0 = 16 - (w >> 1) + ox;
-    R(x, x0, 13 + i, w, 1, b); R(x, x0, 13 + i, 2, 1, l); R(x, x0 + w - 3, 13 + i, 3, 1, d);
+  line(g, ox + 9, 31, ox + 16, 35, d, 1); line(g, ox + 23, 31, ox + 17, 35, d, 1);
+  rr(8, 33, 4, 1, l); rr(21, 33, 4, 1, l);
+  if (front) { rr(10, 34, 5, 2, sk); rr(10, 34, 5, 1, skL); rr(10, 36, 5, 1, skD); rr(17, 34, 5, 2, sk); rr(17, 34, 5, 1, skL); rr(17, 36, 5, 1, skD); }
+  // --- thân áo
+  const top = 14 - lift;
+  for (let y = top; y <= 29; y++) {
+    const x0 = (y <= 15 ? 9 : y >= 27 ? 7 : 8) + sx + (side ? 2 : 0), x1 = (y <= 15 ? 22 : y >= 27 ? 24 : 23) + sx - (side ? 2 : 0);
+    rr(x0, y, x1 - x0 + 1, 1, y >= 27 ? d : b); rr(x0, y, 1, 1, l); rr(x1 - 1, y, 2, 1, d);
+    if (y >= 27) rr(x0, y, 2, 1, b);
   }
+  if (!side) {
+    for (let y = 22; y <= 28; y++) pp(13, y, d);
+    for (let y = 18; y <= 28; y++) { pp(18, y, l); pp(19, y, d); }
+  }
+  rr(8 + sx, 26, 16, 1, '#7a4a1a'); pp(16 + sx, 27, '#7a4a1a'); pp(17 + sx, 28, '#7a4a1a'); // dây lưng
+  // --- đầu + cổ
+  const tl = o.tilt || 0;
+  const hy = 3 - lift + bow, hx = 11 + tl + sx;
+  rr(hx + 3, hy + 11, 4, 2, skD); // cổ
+  if (front && !o.elder) {
+    // vai phải để trần (bên trái người xem): chữ V da + tay trần
+    for (let y = top; y <= 21; y++) { const xe = 15 - (y - top), xl = y <= 15 ? 9 : 8; if (xe >= xl) { rr(xl, y, xe - xl + 1, 1, sk); pp(xl, y, skL); pp(xe + 1, y, gold); } }
+    for (let y = top + 1; y <= 22; y++) { rr(5, y, 4, 1, sk); pp(5, y, skL); pp(8, y, skD); }
+    for (let i = 0; i < 5; i++) { rr(6 + i, 23 + i, 4, 1, sk); pp(6 + i, 23 + i, skL); pp(9 + i, 23 + i, skD); }
+    // tay áo bên kia + hai bàn tay kết ấn trong lòng
+    for (let y = top + 1; y <= 22; y++) { rr(23, y, 4, 1, b); pp(23, y, l); pp(26, y, d); }
+    for (let i = 0; i < 5; i++) { rr(22 - i, 23 + i, 4, 1, b); pp(22 - i, 23 + i, l); pp(25 - i, 23 + i, d); }
+    rr(22, 23, 5, 1, l);
+    rr(14, 27, 5, 1, sk); rr(12, 28, 9, 1, sk); rr(12, 29, 9, 1, skD); rr(12, 28, 9, 1, sk); pp(14, 27, skL); pp(15, 26, skL); pp(16, 26, skL); pp(13, 28, skL);
+    // chuỗi hạt trên tay phải
+    const bx = f.bead ? 1 : 0;
+    for (const [px, py] of [[9, 26], [10, 28], [12, 29], [13, 28]]) pp(px + bx * (py > 27 ? 1 : 0), py + (f.bead ? 1 : 0), brown);
+  } else if (front) {
+    // trưởng lão: áo kín hai vai, dải áo đỏ vàng vắt chéo, chuỗi tràng hạt dài
+    for (let y = top + 1; y <= 22; y++) { rr(5, y, 4, 1, b); pp(5, y, l); pp(8, y, d); rr(23, y, 4, 1, b); pp(23, y, l); pp(26, y, d); }
+    for (let i = 0; i < 5; i++) { rr(6 + i, 23 + i, 4, 1, b); rr(22 - i, 23 + i, 4, 1, b); pp(6 + i, 23 + i, l); pp(25 - i, 23 + i, d); }
+    line(g, ox + 22, top + 1, ox + 10, 25, o.sash, 3); line(g, ox + 22, top + 1, ox + 10, 25, gold, 1);
+    for (let i = 0; i < 3; i++) rr(13 + i, 14 - lift + i, 6 - 2 * i, 1, skD);
+    rr(14, 27, 5, 1, sk); rr(12, 28, 9, 1, sk); rr(12, 29, 9, 1, skD); pp(15, 26, skL); pp(16, 26, skL); pp(13, 28, skL);
+    for (const [px, py] of [[12, 15], [11, 17], [11, 19], [12, 21], [14, 23], [17, 24], [19, 23]]) pp(px, py - lift + (f.bead ? 1 : 0) * (py > 22 ? 1 : 0), brown);
+  } else if (back) {
+    // nhìn từ sau: vai trần bên phải, tay áo bên trái, nếp lưng áo
+    for (let y = top; y <= top + 3; y++) rr(17 + (y - top), y, 6 - (y - top), 1, sk);
+    for (let y = top + 1; y <= 22; y++) { rr(5, y, 4, 1, b); pp(5, y, l); pp(8, y, d); rr(23, y, 4, 1, sk); pp(23, y, skL); pp(26, y, skD); }
+    for (let i = 0; i < 5; i++) { rr(6 + i, 23 + i, 4, 1, b); pp(6 + i, 23 + i, l); rr(21 - i, 23 + i, 4, 1, sk); pp(24 - i, 23 + i, skD); }
+    for (let y = top + 5; y <= 28; y++) pp(15, y, d);
+    for (let i = 0; i < 8; i++) { pp(11 + i, top + 6 + i, d); pp(12 + i, top + 6 + i, l); }
+    rr(9, 24, 14, 1, d); rr(9, 25, 14, 1, l);
+  } else { // side
+    for (let y = top + 1; y <= 22; y++) { rr(9 + sx, y, 4, 1, b); pp(9 + sx, y, l); pp(12 + sx, y, d); }
+    for (let i = 0; i < 5; i++) { rr(8 + sx - i, 23 + i, 4, 1, b); pp(8 + sx - i, 23 + i, l); }
+    rr(2 + sx, 28, 5, 1, sk); rr(2 + sx, 27, 5, 1, skL); rr(2 + sx, 29, 5, 1, skD);
+    line(g, ox + 20 + sx, top + 1, ox + 11 + sx, 24, gold, 1);
+    for (const [px, py] of [[4, 25], [5, 26], [7, 26]]) pp(px + sx, py + (f.bead ? 1 : 0), brown);
+  }
+  // đầu (hình bầu dục 11 hàng)
+  [[2, 6], [1, 8], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [1, 8], [2, 6]].forEach(([o0, w], i) => rr(hx + o0, hy + i, w, 1, sk));
+  rr(hx + 2, hy, 3, 1, skL); rr(hx + 1, hy + 1, 2, 1, skL); rr(hx, hy + 2, 1, 6, skL); rr(hx + 9, hy + 2, 1, 7, skD); rr(hx + 8, hy + 1, 1, 1, skD); rr(hx + 7, hy + 9, 2, 1, skD); rr(hx + 5, hy + 10, 1, 1, skD);
+  pp(hx + 3, hy + 1, '#fff2dc'); pp(hx + 4, hy + 1, '#fff2dc');
+  const brow = o.elder ? '#eeeeea' : brown;
   if (front) {
-    for (let i = 0; i < 3; i++) R(x, 13 + i, 13 + i, 6 - 2 * i, 1, skinD); // cổ áo chữ V
-    line(x, 11, 14, 22, 25, gold, 1); line(x, 11, 15, 22, 26, d, 1);
-    for (const [bx, by] of [[12, 15], [12, 17], [14, 19], [17, 20], [19, 18], [20, 16]]) P(x, bx, by, brown); // chuỗi tràng hạt
-    // hai tay áo, hai bàn tay kết ấn trong lòng
-    R(x, 7, 14, 4, 11, b); R(x, 7, 14, 1, 11, l); R(x, 10, 14, 1, 11, d); R(x, 8, 23, 6, 3, b); R(x, 8, 23, 6, 1, l); R(x, 8, 25, 6, 1, d);
-    R(x, 21, 14, 4, 11, b); R(x, 21, 14, 1, 11, l); R(x, 24, 14, 1, 11, d); R(x, 18, 23, 6, 3, b); R(x, 18, 23, 6, 1, l); R(x, 18, 25, 6, 1, d);
-    R(x, 13, 25, 6, 3, skin); R(x, 13, 25, 6, 1, skinL); R(x, 14, 27, 4, 1, skinD); P(x, 15, 24, skinL); P(x, 16, 24, skinL);
+    rr(hx - 1, hy + 4, 1, 3, sk); rr(hx + 10, hy + 4, 1, 3, skD); pp(hx - 1, hy + 5, skD);
+    rr(hx + 1, hy + 3, 3, 1, brow); rr(hx + 6, hy + 3, 3, 1, brow);
+    pp(hx + 1, hy + 4, dark); pp(hx + 2, hy + 5, dark); pp(hx + 3, hy + 4, dark); pp(hx + 6, hy + 4, dark); pp(hx + 7, hy + 5, dark); pp(hx + 8, hy + 4, dark);
+    pp(hx + 5, hy + 6, skD); pp(hx + 4, hy + 7, skD); pp(hx + 4, hy + 5, skL);
+    pp(hx + 1, hy + 6, blush); pp(hx + 8, hy + 6, blush);
+    if (f.mouth) { rr(hx + 3, hy + 8, 4, 1, lip); rr(hx + 4, hy + 9, 2, 1, lipD); } else { rr(hx + 3, hy + 8, 4, 1, lip); pp(hx + 2, hy + 7, lip); pp(hx + 7, hy + 7, lip); }
+    if (o.elder) { rr(hx + 1, hy + 7, 3, 1, '#f4f4f0'); rr(hx + 6, hy + 7, 3, 1, '#f4f4f0'); rr(hx + 2, hy + 9, 6, 1, '#f4f4f0'); rr(hx + 3, hy + 10, 4, 2, '#f4f4f0'); rr(hx + 4, hy + 12, 2, 1, '#d8d8d2'); if (f.mouth) rr(hx + 4, hy + 8, 2, 1, lipD); }
   } else if (side) {
-    R(x, 10, 14, 5, 10, b); R(x, 10, 14, 1, 10, l); R(x, 14, 14, 1, 10, d);
-    R(x, 6, 23, 8, 3, b); R(x, 6, 23, 8, 1, l); R(x, 4, 24, 4, 3, skin); R(x, 4, 24, 4, 1, skinL); R(x, 4, 26, 4, 1, skinD);
-    line(x, 10, 14, 19, 24, gold, 1);
-  } else {
-    R(x, 15, 14, 1, 12, d);
-    R(x, 7, 14, 4, 11, b); R(x, 7, 14, 1, 11, l); R(x, 10, 14, 1, 11, d); R(x, 21, 14, 4, 11, b); R(x, 21, 14, 1, 11, l); R(x, 24, 14, 1, 11, d);
-    R(x, 11, 20, 10, 1, d); R(x, 11, 21, 10, 1, l);
+    rr(hx + 6, hy + 4, 2, 3, skD); pp(hx + 7, hy + 5, skD);
+    rr(hx + 1, hy + 3, 3, 1, brow); pp(hx + 1, hy + 4, dark); pp(hx + 2, hy + 5, dark); pp(hx + 3, hy + 4, dark);
+    pp(hx - 1, hy + 6, sk); pp(hx - 1, hy + 5, skL); pp(hx, hy + 7, skD); pp(hx + 1, hy + 6, blush);
+    if (f.mouth) { rr(hx + 1, hy + 8, 3, 1, lip); rr(hx + 1, hy + 9, 2, 1, lipD); } else rr(hx + 1, hy + 8, 3, 1, lip);
+    if (o.elder) { rr(hx, hy + 9, 4, 3, '#f4f4f0'); rr(hx + 1, hy + 7, 3, 1, '#f4f4f0'); }
+  } else { // sau gáy
+    rr(hx - 1, hy + 4, 1, 3, sk); rr(hx + 10, hy + 4, 1, 3, skD); rr(hx + 6, hy + 3, 3, 6, skD); rr(hx + 3, hy + 9, 5, 2, skD);
   }
-  // cổ + đầu trọc
-  R(x, 14 + ox, 12, 4, 1, skinD);
-  const hx = 11 + ox;
-  [[2, 6], [1, 8], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [1, 8], [2, 6]].forEach(([o, w], i) => R(x, hx + o, 2 + i, w, 1, skin));
-  R(x, hx + 2, 2, 3, 1, skinL); R(x, hx + 1, 3, 2, 1, skinL); R(x, hx, 4, 1, 6, skinL); R(x, hx + 9, 4, 1, 6, skinD); R(x, hx + 8, 3, 1, 1, skinD); R(x, hx + 7, 10, 2, 1, skinD);
-  if (front) {
-    R(x, hx - 1, 6, 1, 3, skin); R(x, hx + 10, 6, 1, 3, skinD);
-    R(x, hx + 1, 5, 3, 1, elder ? '#e8e8e4' : brown); R(x, hx + 6, 5, 3, 1, elder ? '#e8e8e4' : brown);
-    R(x, hx + 1, 7, 3, 1, dark); R(x, hx + 6, 7, 3, 1, dark);
-    P(x, hx + 5, 8, skinD); P(x, hx + 4, 9, skinD); R(x, hx + 3, 10, 4, 1, '#b0604a');
-    if (elder) { R(x, hx + 2, 11, 6, 1, '#f2f2ee'); R(x, hx + 3, 12, 4, 2, '#f2f2ee'); R(x, hx + 4, 14, 2, 1, '#d8d8d2'); }
-  } else if (side) {
-    R(x, hx + 5, 6, 2, 3, skinD); R(x, hx + 1, 5, 3, 1, elder ? '#e8e8e4' : brown); R(x, hx + 1, 7, 3, 1, dark);
-    R(x, hx - 1, 8, 1, 2, skin); P(x, hx - 1, 7, skinL); R(x, hx + 1, 10, 3, 1, '#b0604a');
-    if (elder) { R(x, hx, 11, 4, 3, '#f2f2ee'); }
-  } else {
-    R(x, hx, 6, 10, 4, skinD); R(x, hx + 1, 4, 6, 2, skin); R(x, hx - 1, 6, 1, 3, skin); R(x, hx + 10, 6, 1, 3, skinD);
-  }
-  outline(x, 0, 0, 32, 38, '#1a1220');
+}
+
+// atlas nhà sư: view 'front' | 'back' | 'side'; pal: màu áo; opts: {skin, cushion, tilt, elder}
+export function makeMonkAtlas(view = 'front', pal = 'saffron', opts = {}) {
+  const [c, g] = cv(MFW * MONK_FRAMES.length, MFH);
+  const o = {
+    robe: MONK_ROBES[pal], skin: MONK_SKIN[opts.skin || 0], cushion: MONK_CUSHION[opts.cushion || 'maroon'],
+    tilt: opts.tilt || 0, elder: pal === 'elder', sash: '#c0442e',
+  };
+  MONK_FRAMES.forEach((f, i) => { drawMonkFrame(g, i * MFW, view, o, f); tintOutline(g, i * MFW, 0, MFW, MFH, 0.4); });
+  return { tex: tex(c), frames: MONK_FRAMES.length, w: MFW, h: MFH };
+}
+
+// Đồ cúng quanh vòng thiền: lư hương, bát sen, vòng sóng âm
+export function makeIncense() {
+  const [c, x] = cv(20, 26);
+  R(x, 7, 4, 1, 12, '#9a6a34'); R(x, 10, 2, 1, 14, '#9a6a34'); R(x, 13, 5, 1, 11, '#9a6a34');
+  P(x, 7, 3, '#ff8a3a'); P(x, 10, 1, '#ffb050'); P(x, 13, 4, '#ff8a3a');
+  R(x, 4, 16, 12, 1, '#e0b84c'); R(x, 3, 17, 14, 3, '#b88a2c'); R(x, 3, 17, 14, 1, '#f4d078'); R(x, 5, 20, 10, 2, '#8a5c14'); R(x, 5, 16, 10, 1, '#d8d0c0');
+  R(x, 4, 22, 3, 1, '#5a3a0c'); R(x, 13, 22, 3, 1, '#5a3a0c');
+  outline(x, 0, 0, 20, 26, '#3a2410');
   return tex(c);
+}
+export function makeLotusBowl() {
+  const [c, x] = cv(24, 20);
+  R(x, 6, 5, 4, 7, '#f08aa8'); R(x, 14, 5, 4, 7, '#f08aa8'); R(x, 10, 2, 4, 10, '#f8a8c0'); R(x, 10, 2, 2, 8, '#ffd8e4');
+  R(x, 3, 8, 4, 4, '#e07090'); R(x, 17, 8, 4, 4, '#e07090'); P(x, 11, 6, '#ffe070'); P(x, 12, 6, '#ffe070');
+  R(x, 3, 12, 18, 2, '#e06a4c'); R(x, 4, 14, 16, 3, '#c0442e'); R(x, 7, 17, 10, 2, '#8a2a1c'); R(x, 4, 14, 3, 3, '#e06a4c');
+  outline(x, 0, 0, 24, 20, '#3a1410');
+  return tex(c);
+}
+export function makeRingTex() {
+  const [c, x] = cv(128, 128);
+  const g = x.createRadialGradient(64, 64, 30, 64, 64, 63);
+  g.addColorStop(0, 'rgba(255,214,120,0)'); g.addColorStop(0.55, 'rgba(255,214,120,0.0)'); g.addColorStop(0.78, 'rgba(255,224,140,0.9)'); g.addColorStop(0.9, 'rgba(255,200,100,0.35)'); g.addColorStop(1, 'rgba(255,200,100,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  return tex(c, { smooth: true });
 }
