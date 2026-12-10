@@ -21,9 +21,9 @@ renderer.toneMapping = THREE.NoToneMapping;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const FOV = 28;
+const FOV = 34;
 const camera = new THREE.PerspectiveCamera(FOV, 2, 1, 700);
-const CAM_DIST = 17;
+const CAM_DIST = 18.5;
 const post = new Post(renderer);
 const world = new World(scene, renderer);
 
@@ -110,6 +110,12 @@ function loop(now) {
   animals.update(dt, hero);
   hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
   world.windU.hero.value.set(hero.pos.x, 0, hero.pos.z);
+  { // vị trí nhân vật trên màn hình (px của bộ đệm) để đục lỗ những vật che khuất
+    tmp.set(hero.pos.x, hero.pos.y + 0.9, hero.pos.z).project(camera);
+    const bw = renderer.domElement.width, bh = renderer.domElement.height;
+    world.windU.heroS.value.set((tmp.x * 0.5 + 0.5) * bw, (tmp.y * 0.5 + 0.5) * bh, camera.position.distanceTo(hero.pos));
+    world.windU.heroR.value = 0.25 * bh;
+  }
   state.shake *= Math.pow(0.0004, dt); if (state.shake < 0.002) state.shake = 0;
   state.flash *= Math.pow(0.002, dt);
   placeCamera(dt, false);

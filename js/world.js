@@ -219,7 +219,7 @@ export class World {
     this.colliders = [];        // vòng tròn chặn đường {x, z, r}
     this.tintables = [];        // sprite chịu ánh lửa trại
     this.sway = [];             // cây đung đưa nhẹ
-    this.windU = { fade: { value: 8 }, time: { value: 0 }, hero: { value: new THREE.Vector3(999, 0, 999) } };
+    this.windU = { heroS: { value: new THREE.Vector3(-9999, -9999, 0) }, heroR: { value: 100 }, fade: { value: 8 }, time: { value: 0 }, hero: { value: new THREE.Vector3(999, 0, 999) } };
     this.houses = []; this.postGlows = [];
     this.time = 0; this.fireX = FIRE.x; this.fireZ = FIRE.z;
     this.build();
@@ -261,7 +261,7 @@ export class World {
           transformed.x += (wv * ${amp.toFixed(3)} * hg + ps * ${push.toFixed(3)} * hg * (dh.x / max(dd, 0.05))) / instanceMatrix[0][0];
           #endif`;
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = U.time; sh.uniforms.uHero = U.hero; sh.uniforms.uFade = U.fade;
+      sh.uniforms.uTime = U.time; sh.uniforms.uHero = U.hero; sh.uniforms.uFade = U.fade; sh.uniforms.uHeroS = U.heroS; sh.uniforms.uHeroR = U.heroR;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uHero; varying float vNear;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -272,7 +272,7 @@ export class World {
           #endif
           vNear = distance(cameraPosition, c0.xyz);${bend}`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'varying float vNear;\nuniform float uFade;\nvoid main() {\n float dth = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0);\n if (vNear < uFade * 0.6 || (vNear < uFade && dth > 0.5)) discard;');
+        .replace('void main() {', 'varying float vNear;\nuniform float uFade; uniform vec3 uHeroS; uniform float uHeroR;\nvoid main() {\n float fx = mod(floor(gl_FragCoord.x), 2.0), fy = mod(floor(gl_FragCoord.y), 2.0), dth = mod(fx + fy, 2.0);\n if (vNear < uFade * 0.6 || (vNear < uFade && dth > 0.5)) discard;\n // vật cao nằm giữa camera và nhân vật: đục lỗ quanh nhân vật để vẫn thấy đường đi\n if (vNear < uHeroS.z - 0.6) { float hd = length((gl_FragCoord.xy - uHeroS.xy) * vec2(1.0, 1.3)) / uHeroR;\n  if (hd < 0.6) { if (!(fx < 0.5 && fy < 0.5)) discard; } else if (hd < 1.0) { if (dth > 0.5) discard; } else if (hd < 1.3) { if (fx > 0.5 && fy > 0.5) discard; } }');
     };
     mat.customProgramCacheKey = () => 'wind' + amp + '_' + push + fadeOnly;
     return mat;
