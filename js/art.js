@@ -23,9 +23,9 @@ export function tex(canvas, { smooth = false, repeat = false } = {}) {
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   return t;
 }
-const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x | 0, y | 0, w | 0, h | 0); };
-const P = (c, x, y, col) => { c.fillStyle = col; c.fillRect(x | 0, y | 0, 1, 1); };
-function line(c, x0, y0, x1, y1, col, th = 1) {
+export const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x | 0, y | 0, w | 0, h | 0); };
+export const P = (c, x, y, col) => { c.fillStyle = col; c.fillRect(x | 0, y | 0, 1, 1); };
+export function line(c, x0, y0, x1, y1, col, th = 1) {
   x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
   const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
@@ -39,7 +39,7 @@ function line(c, x0, y0, x1, y1, col, th = 1) {
   }
 }
 // Viền tối quanh các pixel có màu
-function outline(c, x0, y0, w, h, col) {
+export function outline(c, x0, y0, w, h, col) {
   const img = c.getImageData(x0, y0, w, h), d = img.data;
   const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 40;
   const edge = [];
@@ -48,8 +48,13 @@ function outline(c, x0, y0, w, h, col) {
   }
   for (const [x, y] of edge) P(c, x0 + x, y0 + y, col);
 }
+// Canvas có lề trong suốt 1px (trái/phải/trên) để viền tối quanh sprite không bị cắt phẳng ở mép ảnh. Nhớ kích thước gốc (userW/userH):
+// World.sprite()/instSprites() phóng khung theo lề nên điểm ảnh giữ nguyên cỡ và đáy vẫn chạm đất.
+export function cvm(w, h) { const [c, x] = cv(w + 2, h + 1); x.translate(1, 1); c.userW = w; c.userH = h; return [c, x]; }
+// Viền toàn bộ canvas (kể cả lề) bất kể phép dịch của cvm()
+export function outlineAll(x, col) { const c = x.canvas; x.save(); x.setTransform(1, 0, 0, 1, 0, 0); outline(x, 0, 0, c.width, c.height, col); x.restore(); }
 // Khối tròn đổ bóng (sáng từ góc trên-trái)
-function blob(c, cx, cy, rad, pal, r) {
+export function blob(c, cx, cy, rad, pal, r) {
   const x0 = Math.floor(cx - rad), x1 = Math.ceil(cx + rad), y0 = Math.floor(cy - rad), y1 = Math.ceil(cy + rad);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
@@ -499,15 +504,30 @@ export function makeCart() {
 }
 
 // ---------------------------------------------------------------- Động vật (atlas 1 hàng, hướng sang phải)
-function animalAtlas(frames, w, h, drawFn, edge = '#241a14') {
-  const [c, x] = cv(w * frames.length, h);
+// Vùng đệm trong suốt quanh khung vẽ [trái, phải, trên, dưới] (đo từ phần nội dung thực sự tràn ra ngoài khung: sừng, tai, mõm, đuôi...).
+// Tra theo kích thước khung gốc để không phải sửa từng hàm vẽ. Không có đệm thì các phần này bị cắt phẳng ở viền khung và mất viền tối.
+const ATLAS_PAD = {
+  '46x38': [0, 2, 3, 0],   // nai: mõm bên phải, gạc nai đực phía trên
+  '26x22': [1, 0, 7, 0],   // thỏ: đôi tai dựng cao
+  '18x16': [1, 1, 1, 0],   // chim
+  '14x11': [1, 0, 0, 0],   // ếch
+  '46x30': [1, 5, 1, 0],   // cáo: mõm khi đánh hơi, đuôi khi chạy
+  '26x26': [2, 0, 2, 0],   // sóc: đuôi
+  '46x36': [0, 0, 2, 1],   // cừu: chỏm len khi ngẩng, mõm khi gặm cỏ
+  '54x42': [0, 2, 1, 1],   // bò: mõm khi gặm cỏ, sừng
+  '22x22': [0, 0, 2, 0],   // gà: mào khi ngẩng đầu
+};
+function animalAtlas(frames, w, h, drawFn, edge = '#241a14', pad = ATLAS_PAD[w + 'x' + h] || [0, 0, 0, 0]) {
+  const [pl, pr, pt, pb] = pad, W = w + pl + pr, H = h + pt + pb;
+  const [c, x] = cv(W * frames.length, H);
   frames.forEach((name, i) => {
-    x.save(); x.translate(i * w, 0); x.beginPath(); x.rect(0, 0, w, h); x.clip();
+    x.save(); x.translate(i * W + pl, pt); x.beginPath(); x.rect(-pl, -pt, W, H); x.clip();
     drawFn(x, name);
     x.restore();
-    outline(x, i * w, 0, w, h, edge);
+    outline(x, i * W, 0, W, H, edge);
   });
-  return { tex: tex(c), cols: frames.length, w, h, frames: Object.fromEntries(frames.map((n, i) => [n, i])) };
+  // w, h: kích thước khung đã đệm; w0, h0: kích thước khung gốc (dùng để giữ nguyên tỉ lệ điểm ảnh khi dựng sprite)
+  return { tex: tex(c), cols: frames.length, w: W, h: H, w0: w, h0: h, pad, frames: Object.fromEntries(frames.map((n, i) => [n, i])) };
 }
 
 export const DEER_FRAMES = ['stand', 'walk0', 'walk1', 'run0', 'run1', 'graze', 'graze2', 'alert'];
@@ -686,6 +706,7 @@ export function makeSquirrelAtlas() {
     const run = pose.startsWith('run'), walk = pose.startsWith('walk');
     if (run || walk) {
       const st = run ? 3 : 1, a = pose.endsWith('1') ? 1 : 0;
+      c.translate(0, 2); // hạ 2 điểm ảnh để bàn chân chạm đúng đường chân như khung ngồi
       R(c, 4 - st + 1, run ? 5 : 3, 6, run ? 9 : 11, fl); R(c, 3 - st, run ? 7 : 5, 5, 8, f); R(c, 1 - st + 1, run ? 9 : 7, 4, 5, fd);   // đuôi
       R(c, 7, 13, 12, 6, f); R(c, 8, 17, 10, 2, belly); R(c, 7, 13, 12, 2, fd);
       R(c, 18, 10, 6, 6, f); R(c, 23, 12, 2, 2, fl); P(c, 24, 12, '#1a1018'); P(c, 21, 11, '#1a1018'); R(c, 19, 8, 2, 3, f); R(c, 22, 8, 2, 3, f); P(c, 19, 8, '#3a1a0a');
@@ -707,10 +728,10 @@ export function makeSquirrelAtlas() {
 
 export function makeFishAtlas(kind = 'koi') {
   const body = kind === 'koi' ? '#ff8a2a' : '#7aa0b8', dark = kind === 'koi' ? '#d4561a' : '#4a6a82', pat = kind === 'koi' ? '#fff4e0' : '#a8c4d4';
-  const [c, x] = cv(24 * 4, 12);
+  const FW = 28, [c, x] = cv(FW * 4, 12); // khung rộng 28 (có 4 điểm ảnh đệm bên trái cho vây đuôi)
   // nhìn từ trên xuống, 3 nhịp vẫy đuôi (hướng sang phải)
   for (let i = 0; i < 3; i++) {
-    const ox = i * 24, ty = [-1, 0, 1][i];
+    const ox = i * FW + 4, ty = [-1, 0, 1][i];
     R(x, ox + 6, 3, 11, 6, body); R(x, ox + 5, 4, 13, 4, body); R(x, ox + 17, 4, 4, 4, body); R(x, ox + 21, 5, 1, 2, dark);
     R(x, ox + 8, 3, 4, 3, pat); R(x, ox + 13, 5, 3, 4, pat);
     R(x, ox + 10, 1, 4, 2, dark); R(x, ox + 10, 9, 4, 2, dark);
@@ -718,11 +739,11 @@ export function makeFishAtlas(kind = 'koi') {
     P(x, ox + 19, 4, '#111');
   }
   // nhìn nghiêng khi nhảy khỏi mặt nước
-  const ox = 72;
+  const ox = 3 * FW + 4;
   R(x, ox + 6, 3, 12, 6, body); R(x, ox + 5, 4, 14, 4, body); R(x, ox + 6, 7, 11, 2, pat);
   R(x, ox + 1, 1, 5, 3, dark); R(x, ox + 1, 8, 5, 3, dark); R(x, ox + 3, 4, 3, 4, dark); R(x, ox + 10, 1, 4, 3, dark);
   P(x, ox + 18, 4, '#111'); P(x, ox + 18, 3, '#fff');
-  return { tex: tex(c), cols: 4 };
+  return { tex: tex(c), cols: 4, w: FW, w0: 24 };
 }
 
 // ---------------------------------------------------------------- Cánh đồng, cối xay gió, mây, đá cổ

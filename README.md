@@ -24,16 +24,32 @@ python3 -m http.server 8000
 
 Di chuyển: joystick ảo bên trái (cảm ứng) hoặc WASD / phím mũi tên. Có thể đánh vào các hình nộm để thử.
 
-## Môi trường
+## Bản đồ
 
-Khoảng rừng với ao nước, cầu đá cong, lửa trại, đèn lồng, cây/bụi/hoa/nấm, vách đá, tia nắng xuyên tán lá.
+Bản đồ trải dài từ tây sang đông (kéo dài khoảng 146 đơn vị), các khu nối với nhau bằng đường mòn. Khi bước vào một khu, tên khu hiện lên ở giữa màn hình.
+
+| Khu | Có gì |
+|---|---|
+| **Thung lũng Thiền** (tây) | Chùa trên bệ đá (Chùa trên đồi), Hồ Sen có cá koi, đường hành hương thắp đèn đá, rừng tre, am ẩn sĩ, vòng đá menhir, nai bên hồ |
+| **Đồi nhà sư** (giữa) | Cổng tam quan, Sân thiền mandala với đoàn nhà sư đang tụng kinh |
+| **Làng Xanh** | Nhà dân, giếng, ao nước + cầu đá cong, đống lửa chính, đèn lồng |
+| **Khu cắm trại** (nam) | Sáu lều, lều chỉ huy, đống lửa trại, mái che bếp có bàn ăn dài, giá phơi, tháp canh, cờ hiệu |
+| **Khu đấu tập** | Sân có hàng rào và hai cổng, hình nộm, bia bắn, giá vũ khí, người nộm giáp, khán đài |
+| **Đồng ruộng & nông trại** (đông) | 10 thửa (lúa mì, hướng dương, ngô, lúa nước, bí ngô, rau, bắp cải, cà chua), mương dẫn nước có cầu ván, vườn táo cam, tổ ong, cối xay gió, kho thóc, tháp chứa lúa, ba chuồng cừu / bò / gà |
+
+Có nhiều loài vật: nai, thỏ, chim, ếch, cáo, sóc, cá (ao và hồ sen), cừu, bò, gà.
 
 ## Cấu trúc
 
-- `js/art.js` — vẽ pixel art bằng canvas (nhân vật, cây, đạo cụ, hiệu ứng)
-- `js/world.js` — địa hình, nước, cầu, rừng, lửa trại, va chạm
-- `js/hero.js` — nhân vật, 4 kĩ năng, hình nộm
-- `js/fx.js` — hạt, đom đóm
+- `js/layout.js` — số liệu bản đồ thuần (kích thước, ranh giới, đường mòn, thửa ruộng, khu vực) và các hàm truy vấn địa hình
+- `js/world.js` — dựng địa hình, nước, cầu, rừng, làng, lửa trại, va chạm
+- `js/zones.js` — dựng từng khu: đồi nhà sư, thung lũng tây, khu cắm trại, khu đấu tập, nông trại
+- `js/art.js` — vẽ pixel art bằng canvas (cây, đạo cụ, động vật, nhà sư)
+- `js/art2.js` — pixel art cho các khu mới (chùa, tre, lều, nhà kho, cây trồng…); mỗi sprite có lề trong suốt 1px để viền không bị cắt
+- `js/heroart.js` — ảnh hoạt hoạ của Aric: 12 tư thế × 3 hướng nhìn
+- `js/hero.js` — nhân vật, 4 kĩ năng, hình nộm và bia tập
+- `js/animals.js` — động vật: hành vi, khung hoạt hoạ, cá
+- `js/fxart.js`, `js/fx.js` — hiệu ứng kĩ năng, hạt, đom đóm
 - `js/post.js` — hậu kỳ: tilt-shift, bloom, chỉnh màu
 - `js/ui.js` — joystick, nút kĩ năng, bàn phím
 - `js/main.js` — vòng lặp, camera, renderer

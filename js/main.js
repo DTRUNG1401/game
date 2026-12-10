@@ -1,6 +1,6 @@
 /* Khởi tạo Three.js, vòng lặp chính, camera nghiêng kiểu HD-2D. */
 import * as THREE from '../lib/three.module.min.js';
-import { World, PLAY, FIRE, PITCH } from './world.js';
+import { World, PLAY, FIRE, PITCH, zoneName } from './world.js';
 import { Hero, SKILLS } from './hero.js';
 import { Animals } from './animals.js';
 import { Post } from './post.js';
@@ -85,7 +85,7 @@ resize();
 placeCamera(0, true);
 
 // ---- Vòng lặp
-let last = performance.now(), frames = 0, fpsT = 0;
+let last = performance.now(), frames = 0, fpsT = 0, zoneT = 0, zoneNow = null;
 function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -94,6 +94,12 @@ function loop(now) {
   world.update(dt, camera);
   animals.update(dt, hero);
   hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
+  // báo tên khu vực khi bước vào (kiểm tra 3 lần mỗi giây; đứng yên ở ranh giới sẽ không nhấp nháy vì chỉ báo khi đổi khu)
+  zoneT -= dt;
+  if (zoneT <= 0) {
+    zoneT = 0.35; const zn = zoneName(hero.pos.x, hero.pos.z);
+    if (zn !== zoneNow) { const first = zoneNow === null; zoneNow = zn; if (!first && UI.started && zn) UI.toast(zn, 1700); }
+  }
   world.windU.hero.value.set(hero.pos.x, 0, hero.pos.z);
   { // vị trí nhân vật trên màn hình (px của bộ đệm) để đục lỗ những vật che khuất
     tmp.set(hero.pos.x, hero.pos.y + 0.9, hero.pos.z).project(camera);

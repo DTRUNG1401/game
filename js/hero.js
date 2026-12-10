@@ -1,6 +1,7 @@
 /* Nhân vật Aric (Kiếm sĩ Lửa): di chuyển, 4 kỹ năng, hình nộm tập bắn, hiệu ứng chiêu thức. */
 import * as THREE from '../lib/three.module.min.js';
 import * as A from './art.js';
+import * as B from './art2.js';
 import * as H from './heroart.js';
 import * as F from './fxart.js';
 import { TILT, PITCH, DUMMY_SPOTS, groundY, PLAY } from './world.js';
@@ -59,8 +60,8 @@ export class Hero {
     this.burstT = 0; this.burstPeak = 0;
 
     // Hình nộm tập bắn
-    this.dummyTex = A.makeDummy();
-    DUMMY_SPOTS.forEach(([x, z]) => this.dummies.push(new Dummy(this, x, z)));
+    this.dummyTex = { dummy: A.makeDummy(), target: B.makeTarget() };
+    DUMMY_SPOTS.forEach(([x, z, kind]) => this.dummies.push(new Dummy(this, x, z, kind)));
     // Năng lượng lửa: quầng sáng, vòng sáng dưới chân, đèn, tàn lửa
     // Ngọn lửa nhỏ bốc quanh người (thay cho quầng sáng tròn)
     this.auraG = new THREE.Group(); this.auraG.rotation.x = -PITCH; scene.add(this.auraG);
@@ -606,15 +607,21 @@ export class Hero {
 }
 
 // ---------------------------------------------------------------------- Hình nộm
+const DUMMY_KINDS = { // kích thước sprite (đơn vị thế giới), độ cao thanh máu và con số sát thương
+  dummy: { w: 1.6, h: 2.2, barY: 2.55, numY: 2.3, r: 0.45, hp: 140 },
+  target: { w: 2.1, h: 2.9, barY: 3.1, numY: 2.7, r: 0.42, hp: 100 },
+};
 class Dummy {
-  constructor(hero, x, z) {
-    this.hero = hero; this.x = x; this.z = z; this.max = 140; this.hp = this.max; this.alive = true;
+  constructor(hero, x, z, kind = 'dummy') {
+    const K = DUMMY_KINDS[kind] || DUMMY_KINDS.dummy;
+    this.kind = kind; this.K = K;
+    this.hero = hero; this.x = x; this.z = z; this.max = K.hp; this.hp = this.max; this.alive = true;
     this.wobble = 0; this.flash = 0; this.respawn = 0; this.showT = 0; this.knock = { x: 0, z: 0, t: 0 };
     const w = hero.world;
-    this.mesh = w.sprite(hero.dummyTex, 1.6, 2.2);
+    this.mesh = w.sprite(hero.dummyTex[kind] || hero.dummyTex.dummy, K.w, K.h);
     this.mesh.position.set(x, 0, z); hero.scene.add(this.mesh);
     this.base = this.mesh.material.color.clone();
-    this.col = w.circle(x, z, 0.45);
+    this.col = w.circle(x, z, K.r);
     this.shadow = w.blobShadow(x, z + 0.1, 0.8);
     this.bar = document.createElement('div'); this.bar.className = 'hpbar'; this.bar.innerHTML = '<i></i>';
     document.getElementById('fx-layer').appendChild(this.bar);
@@ -622,7 +629,7 @@ class Dummy {
   }
   hit(dmg, dx, dz, knock = 1.2, crit = false) {
     this.hp -= dmg; this.wobble = 0.55; this.flash = 0.16; this.showT = 3; this.knock = { x: dx, z: dz, t: 0.18, p: knock };
-    this.hero.hooks.damageNumber(this.x, 2.3, this.z, dmg, crit);
+    this.hero.hooks.damageNumber(this.x, this.K.numY, this.z, dmg, crit);
     if (this.hp <= 0) {
       this.alive = false; this.respawn = 3.2; this.mesh.visible = false; this.shadow.visible = false; this.col.r = 0;
       this.hero.burst(this.x, 1.0, this.z, 40, [1, 0.9, 0.5, 1], [1, 0.35, 0.1, 0], 6);
@@ -632,7 +639,7 @@ class Dummy {
   update(dt) {
     if (!this.alive) {
       this.respawn -= dt;
-      if (this.respawn <= 0) { this.alive = true; this.hp = this.max; this.mesh.visible = true; this.shadow.visible = true; this.col.r = 0.45; this.mesh.scale.set(0.1, 0.1, 1); this.showT = 0; this.flash = 0; this.base.copy(this.mesh.material.color); }
+      if (this.respawn <= 0) { this.alive = true; this.hp = this.max; this.mesh.visible = true; this.shadow.visible = true; this.col.r = this.K.r; this.mesh.scale.set(0.1, 0.1, 1); this.showT = 0; this.flash = 0; this.base.copy(this.mesh.material.color); }
     } else {
       const s = this.mesh.scale.x; if (s < 1) { const n = Math.min(1, s + dt * 4); this.mesh.scale.set(n, n, 1); }
       this.wobble = Math.max(0, this.wobble - dt);
@@ -644,7 +651,7 @@ class Dummy {
     this.showT = Math.max(0, this.showT - dt);
     // thanh máu (DOM)
     if (this.alive && (this.showT > 0 || this.hp < this.max)) {
-      const p = this.hero.hooks.project(this.x, 2.55, this.z);
+      const p = this.hero.hooks.project(this.x, this.K.barY, this.z);
       this.bar.style.display = 'block'; this.bar.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
       this.fill.style.width = (Math.max(0, this.hp) / this.max) * 100 + '%';
       this.bar.style.opacity = this.showT > 0 ? 1 : 0.55;

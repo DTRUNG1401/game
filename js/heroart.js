@@ -1,12 +1,12 @@
 /* Aric - Kiếm sĩ Lửa: pixel-art vẽ bằng code, dùng "bộ xương" 2 xương + đổ bóng tự động.
-   Khung 88x68 (rộng để thanh kiếm vung ngang không bị cắt), 12 tư thế x 3 hướng (ngang / mặt trước / mặt sau). Thanh kiếm được vẽ to, sáng, viền tối để luôn nhìn rõ. */
+   Khung 96x74 (rộng để thanh kiếm vung ngang không bị cắt), 12 tư thế x 3 hướng (ngang / mặt trước / mặt sau). Thanh kiếm được vẽ to, sáng, viền tối để luôn nhìn rõ. */
 import { cv, tex } from './art.js';
 
-const TOP = 4; // chừa 4 điểm ảnh phía trên cho mũi kiếm / ngọn tóc
-export const HFW = 88, HFH = 72, HPPU = 24, GY = 64 + TOP, HFOOT = HFH - GY;
+const TOP = 6; // chừa 6 điểm ảnh phía trên cho mũi kiếm / ngọn tóc (mũi kiếm khi niệm chiêu chạm sát mép trên)
+export const HFW = 96, HFH = 74, HPPU = 24, GY = 64 + TOP, HFOOT = HFH - GY; // rộng 96: mũi kiếm khi chém ngang dài ra bên phải
 export const POSES = ['idle', 'idle2', 'walk0', 'walk1', 'walk2', 'walk3', 'slash0', 'slash', 'slash2', 'cast0', 'cast', 'dash'];
 export const DIRS = ['side', 'front', 'back'];
-const CX = 44;
+const CX = HFW / 2;
 
 // Bảng màu: tối → sáng
 const PAL = {
