@@ -6,55 +6,44 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#14181f">
-  <title>Làng Xanh - Game khám phá pixel</title>
+  <title>Làng Xanh - HD-2D</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- Canvas của Phaser nằm trong #game -->
+  <!-- Canvas 3D -->
   <div id="game"></div>
 
-  <!-- HUD: số ngọc đã nhặt -->
+  <!-- Lớp số sát thương + thanh máu -->
+  <div id="fx-layer"></div>
+
   <div id="hud">
-    <img id="hud-gem" alt="" width="24" height="24">
-    <span id="hud-count">0/6</span>
+    <div class="portrait">A</div>
+    <div class="who"><b>Aric</b><span>Kiếm sĩ Lửa</span></div>
   </div>
   <div id="toast" role="status"></div>
-
-  <!-- Hộp thoại -->
-  <div id="dialog" hidden>
-    <div id="dialog-name"></div>
-    <div id="dialog-text"></div>
-    <div id="dialog-next">&#9660;</div>
-  </div>
 
   <!-- Điều khiển cảm ứng -->
   <div id="controls">
     <div id="stick-zone"></div>
     <div id="stick-base"><div id="stick-knob"></div></div>
-    <button id="btn-a" type="button" aria-label="Hành động">A</button>
+    <div id="skills"></div>
   </div>
 
   <!-- Màn hình bắt đầu -->
   <div id="title">
     <div class="title-card">
       <h1>Làng Xanh</h1>
-      <p class="sub">Bản thử nghiệm · game khám phá pixel</p>
+      <p class="sub">Aric, Kiếm sĩ Lửa · bản thử nghiệm HD-2D</p>
+      <ul id="skill-list"></ul>
       <button id="btn-start" type="button">Bắt đầu</button>
-      <p class="help touch-only">Cần xoay ngang điện thoại · Cần trái: di chuyển · Nút A: nói chuyện / đọc biển</p>
-      <p class="help desk-only">Phím mũi tên hoặc WASD: di chuyển · Space / Enter / Z: hành động</p>
+      <p class="help touch-only">Xoay ngang điện thoại · Chạm giữ nửa trái màn hình để di chuyển</p>
+      <p class="help desk-only">WASD / mũi tên: di chuyển · J K L U (hoặc phím 1-4): kỹ năng</p>
     </div>
   </div>
 
-  <!-- Nhắc xoay ngang -->
-  <div id="rotate">
-    <div class="rotate-icon">&#128241;</div>
-    <p>Hãy xoay ngang điện thoại để chơi</p>
-  </div>
+  <div id="rotate"><div class="rotate-icon">&#128241;</div><p>Hãy xoay ngang điện thoại để chơi</p></div>
+  <div id="boot-error"></div>
 
-  <script src="lib/phaser.min.js"></script>
-  <script src="js/sprites.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/world.js"></script>
-  <script src="js/game.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
