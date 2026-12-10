@@ -86,7 +86,7 @@ let toastT = null;
 UI.toast = (text, ms = 2600) => { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); };
 
 // ---- Màn hình bắt đầu
-$('skill-list').innerHTML = SKILLS.map((s, i) => `<li><img src="${icons[i]}" alt=""><b>${s.name}</b><span>${s.desc} · ${s.cost} năng lượng</span><kbd>${['J', 'K', 'L', 'U'][i]}</kbd></li>`).join('');
+$('skill-list').innerHTML = SKILLS.map((s, i) => `<li><img src="${icons[i]}" alt=""><b>${s.name}</b><span>${s.desc} · ${s.cost ? s.cost + " năng lượng" : "không tốn năng lượng"}</span><kbd>${['J', 'K', 'L', 'U'][i]}</kbd></li>`).join('');
 $('btn-start').addEventListener('click', () => {
   if (isTouch) {
     try {

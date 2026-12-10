@@ -5,7 +5,7 @@ import { TILT, PITCH, DUMMY_SPOTS, groundY, PLAY } from './world.js';
 import { Particles } from './fx.js';
 
 export const SKILLS = [
-  { name: 'Chém Nguyệt', cost: 8, desc: 'Một nhát chém hình trăng khuyết trước mặt', cd: 0.7 },
+  { name: 'Chém Nguyệt', cost: 0, desc: 'Một nhát chém hình trăng khuyết trước mặt', cd: 0.7 },
   { name: 'Cầu Lửa', cost: 18, desc: 'Bắn quả cầu lửa, nổ lan khi trúng đích', cd: 2.4 },
   { name: 'Lướt Gió', cost: 14, desc: 'Lao nhanh về phía trước, để lại tàn ảnh', cd: 2.8 },
   { name: 'Phượng Hoàng Bùng Nổ', cost: 55, desc: 'Dồn lực rồi bùng nổ cột lửa diện rộng', cd: 9 },
