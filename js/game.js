@@ -298,6 +298,7 @@
     backgroundColor: '#14181f',
     pixelArt: true,
     roundPixels: true,
+    autoFocus: false, // không tự gọi window.focus() (bị chặn khi nhúng trong khung iframe)
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { debug: /[?&]debug=1/.test(location.search) } },
     scene: [WorldScene],
