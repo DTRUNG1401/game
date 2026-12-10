@@ -1,0 +1,177 @@
+/* Động vật trong làng: nai, thỏ, chim, ếch. Mỗi con có hành vi riêng: đi dạo, gặm cỏ, uống nước, mổ thóc, nhìn quanh, bỏ chạy/bay khi bị dọa. */
+import * as THREE from '../lib/three.module.min.js';
+import * as A from './art.js';
+import { TILT, PLAY, POND, groundY } from './world.js';
+import { Particles } from './fx.js';
+
+const SUN = new THREE.Color(1.0, 0.96, 0.86);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+
+// thông số từng loài
+const SPECIES = {
+  deer:   { w: 2.5, h: 2.05, foot: 2, r: 0.45, walk: 0.9, run: 4.6, fear: 5.2, look: 8, hop: false, eat: 'graze', rate: 1 },
+  rabbit: { w: 1.25, h: 1.05, foot: 2, r: 0.2, walk: 1.5, run: 5.2, fear: 3.8, look: 6, hop: true, eat: 'eat', rate: 1.2 },
+  bird:   { w: 0.9, h: 0.8, foot: 1, r: 0.1, walk: 0.5, run: 0, fear: 3.2, look: 4, hop: false, eat: 'peck', rate: 1.5, fly: true },
+  frog:   { w: 0.72, h: 0.55, foot: 1, r: 0.1, walk: 1.0, run: 2.8, fear: 1.9, look: 3, hop: true, eat: 'croak', rate: 1 },
+};
+
+class Animal {
+  constructor(sys, kind, atlas, x, z, scale = 1, opts = {}) {
+    this.sys = sys; this.kind = kind; this.sp = SPECIES[kind]; this.atlas = atlas; this.opts = opts;
+    this.home = { x, z }; this.pos = new THREE.Vector3(x, 0, z); this.s = scale;
+    this.dir = { x: Math.random() < 0.5 ? -1 : 1, z: 0 }; this.flip = this.dir.x;
+    this.state = 'idle'; this.t = rnd(0.5, 3); this.target = null; this.fly = 0; this.hopT = 0; this.animT = rnd(0, 5);
+    const w = this.sp.w * scale, h = this.sp.h * scale;
+    const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2 - this.sp.foot / A.PPU * scale, 0);
+    this.tex = atlas.tex.clone(); this.tex.needsUpdate = true;
+    this.tex.repeat.set(1 / atlas.cols, 1);
+    this.mat = new THREE.MeshBasicMaterial({ map: this.tex, alphaTest: 0.5, side: THREE.DoubleSide, color: SUN.clone().multiplyScalar(0.92) });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.rotation.x = TILT; sys.scene.add(this.mesh);
+    this.shadow = sys.world.blobShadow(x, z, 0.5 * w);
+    sys.world.tintables.push({ mesh: this.mesh, base: this.mat.color.clone() });
+    this.frame('stand' in atlas.frames ? 'stand' : 'sit');
+  }
+  frame(name) {
+    const i = this.atlas.frames[name] ?? 0;
+    this.tex.offset.set(i / this.atlas.cols, 0);
+  }
+  free(x, z) {
+    const w = this.sys.world;
+    if (x < PLAY.xmin + 0.6 || x > PLAY.xmax - 0.6 || z < PLAY.zmin + 0.6 || z > PLAY.zmax - 0.6) return false;
+    return !w.blocked(x, z, this.sp.r);
+  }
+  step(dx, dz) { // thử đi, trượt theo trục; trả về true nếu đi được
+    const nx = this.pos.x + dx, nz = this.pos.z + dz;
+    if (this.fly > 0.2 || this.free(nx, nz)) { this.pos.x = nx; this.pos.z = nz; return true; }
+    if (this.free(nx, this.pos.z)) { this.pos.x = nx; return true; }
+    if (this.free(this.pos.x, nz)) { this.pos.z = nz; return true; }
+    return false;
+  }
+  setDir(dx, dz) { const l = Math.hypot(dx, dz) || 1; this.dir.x = dx / l; this.dir.z = dz / l; if (Math.abs(dx) > 0.05) this.flip = dx < 0 ? -1 : 1; }
+  pickTarget() {
+    const h = this.home, R = this.kind === 'deer' ? 6 : this.kind === 'frog' ? 1.8 : 3.5;
+    for (let i = 0; i < 12; i++) {
+      let x = h.x + rnd(-R, R), z = h.z + rnd(-R, R), drink = false;
+      if (this.kind === 'deer' && Math.random() < 0.3) { // đi uống nước ở bờ ao
+        const a = rnd(0.35, 1.3) * (Math.random() < 0.5 ? 1 : -1) + Math.PI / 2; x = POND.cx + Math.cos(a) * (POND.rx + 1.1); z = POND.cz + Math.sin(a) * (POND.rz + 1.1); drink = true;
+      }
+      if (this.kind === 'frog') { const a = rnd(0.2, 2.9); x = POND.cx + Math.cos(a) * (POND.rx + 0.8); z = POND.cz + Math.sin(a) * (POND.rz + 0.8); }
+      if (this.free(x, z)) { this.target = { x, z, drink }; return true; }
+    }
+    return false;
+  }
+  scare(fromX, fromZ) {
+    if (this.state === 'flee' || this.state === 'fly') return;
+    let dx = this.pos.x - fromX, dz = this.pos.z - fromZ;
+    if (this.sp.fly) { this.state = 'fly'; this.fly = 0.01; this.t = rnd(1.8, 3.0); this.setDir(dx + rnd(-1, 1), dz + rnd(-1, 1)); return; }
+    this.state = 'flee'; this.t = rnd(1.0, 1.8); this.setDir(dx + rnd(-0.6, 0.6), dz + rnd(-0.6, 0.6));
+  }
+  update(dt, hero) {
+    const sp = this.sp, hx = hero.pos.x - this.pos.x, hz = hero.pos.z - this.pos.z, d = Math.hypot(hx, hz);
+    this.animT += dt; this.t -= dt;
+    if (d < sp.fear && this.state !== 'flee' && this.state !== 'fly') this.scare(hero.pos.x, hero.pos.z);
+    let fr = null, bob = 0, moving = 0;
+
+    switch (this.state) {
+      case 'idle': {
+        const near = d < sp.look;
+        if (near) this.setDir(hx, hz);
+        fr = near && this.kind !== 'frog' ? (this.kind === 'bird' ? 'stand' : 'alert') : (this.kind === 'bird' ? 'stand' : this.kind === 'frog' ? (Math.sin(this.animT * 2.1) > 0.9 ? 'croak' : 'sit') : this.kind === 'rabbit' ? 'sit' : 'stand');
+        if (this.kind === 'bird' && Math.sin(this.animT * 7) > 0.97) this.flip *= -1;
+        if (this.t <= 0) {
+          if (Math.random() < 0.55 * sp.rate && !near) { this.state = 'eat'; this.t = rnd(3, 6); }
+          else if (this.pickTarget()) { this.state = 'walk'; this.t = 8; }
+          else this.t = rnd(1, 3);
+        }
+        break;
+      }
+      case 'eat': { // gặm cỏ / mổ thóc / quạc quạc
+        const e = sp.eat;
+        if (e === 'graze') fr = Math.floor(this.animT * 2.4) % 2 ? 'graze2' : 'graze';
+        else if (e === 'eat') fr = Math.floor(this.animT * 5) % 2 ? 'eat1' : 'eat0';
+        else if (e === 'peck') fr = Math.sin(this.animT * 9) > 0.1 ? 'peck' : 'stand';
+        else fr = Math.floor(this.animT * 1.6) % 3 === 0 ? 'croak' : 'sit';
+        if (e !== 'croak' && Math.random() < dt * 3) this.sys.bits.emit({ x: this.pos.x + this.flip * this.sp.w * 0.3, y: 0.08, z: this.pos.z + 0.05, vx: rnd(-0.3, 0.3), vy: rnd(0.5, 1.1), vz: 0, life: 0.5, s0: 0.06, s1: 0.02, c0: [0.5, 0.78, 0.25, 1], c1: [0.4, 0.65, 0.2, 0], g: 3 });
+        if (d < sp.look && Math.random() < dt * 0.6) { this.state = 'idle'; this.t = rnd(0.6, 1.4); }
+        else if (this.t <= 0) { this.state = 'idle'; this.t = rnd(0.5, 2); }
+        break;
+      }
+      case 'walk': {
+        const tg = this.target; if (!tg) { this.state = 'idle'; this.t = 1; break; }
+        const dx = tg.x - this.pos.x, dz = tg.z - this.pos.z, dist = Math.hypot(dx, dz);
+        if (dist < 0.25 || this.t <= 0) {
+          if (tg.drink) { this.state = 'eat'; this.t = rnd(3, 5); this.setDir(POND.cx - this.pos.x, POND.cz - this.pos.z); }
+          else { this.state = 'idle'; this.t = rnd(1, 3); }
+          this.target = null; break;
+        }
+        this.setDir(dx, dz);
+        const hop = sp.hop;
+        let v = sp.walk;
+        if (hop) { this.hopT += dt; const c = this.hopT % 0.55; moving = c < 0.3 ? 1 : 0; v = moving ? sp.walk * 2.2 : 0; if (moving) bob = Math.sin((c / 0.3) * Math.PI) * 0.28; fr = moving ? 'hop' : (this.kind === 'frog' ? 'sit' : 'sit'); }
+        else { fr = Math.floor(this.animT * 4) % 2 ? 'walk1' : 'walk0'; if (this.kind === 'bird') fr = Math.floor(this.animT * 5) % 2 ? 'peck' : 'stand'; }
+        if (!this.step(this.dir.x * v * dt, this.dir.z * v * dt)) { this.state = 'idle'; this.t = rnd(0.5, 1.5); this.target = null; }
+        break;
+      }
+      case 'flee': {
+        const v = sp.run;
+        if (sp.hop) { this.hopT += dt; const c = this.hopT % 0.4; moving = c < 0.26; fr = moving ? 'hop' : 'sit'; if (moving) bob = Math.sin((c / 0.26) * Math.PI) * 0.34; this.step(this.dir.x * (moving ? v * 1.6 : 0) * dt, this.dir.z * (moving ? v * 1.6 : 0) * dt); }
+        else { fr = Math.floor(this.animT * 9) % 2 ? 'run1' : 'run0'; bob = Math.abs(Math.sin(this.animT * 9 * Math.PI)) * 0.1; if (!this.step(this.dir.x * v * dt, this.dir.z * v * dt)) this.setDir(this.dir.z + rnd(-1, 1), -this.dir.x + rnd(-1, 1)); }
+        if (this.t <= 0) { this.state = 'idle'; this.t = rnd(1.5, 3); }
+        break;
+      }
+      case 'fly': { // chim bay đi rồi đáp xuống chỗ khác
+        this.fly = Math.min(1, this.fly + dt * 1.2); fr = Math.floor(this.animT * 14) % 2 ? 'fly1' : 'fly0';
+        this.pos.x += this.dir.x * 4.2 * dt; this.pos.z += this.dir.z * 4.2 * dt;
+        if (this.pos.x < PLAY.xmin + 1 || this.pos.x > PLAY.xmax - 1) this.dir.x *= -1;
+        if (this.pos.z < PLAY.zmin + 1 || this.pos.z > PLAY.zmax - 1) this.dir.z *= -1;
+        if (Math.abs(this.dir.x) > 0.05) this.flip = this.dir.x < 0 ? -1 : 1;
+        if (this.t <= 0) { // hạ cánh nếu chỗ trống và xa người
+          if (this.free(this.pos.x, this.pos.z) && Math.hypot(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) > 4.5) { this.state = 'land'; }
+          else this.t = 0.4;
+        }
+        break;
+      }
+      case 'land': {
+        this.fly = Math.max(0, this.fly - dt * 1.6); fr = this.fly > 0.3 ? (Math.floor(this.animT * 14) % 2 ? 'fly1' : 'fly0') : 'stand';
+        if (this.fly <= 0) { this.state = 'idle'; this.t = rnd(0.5, 2); this.home = { x: this.pos.x, z: this.pos.z }; }
+        break;
+      }
+    }
+    if (fr) this.frame(fr);
+    const y = groundY(this.pos.x, this.pos.z) + bob + (this.fly > 0 ? (0.3 + this.fly * 2.2 + Math.sin(this.animT * 6) * 0.06) : 0);
+    this.mesh.position.set(this.pos.x, y, this.pos.z);
+    this.mesh.scale.x = this.flip;
+    this.shadow.position.set(this.pos.x, groundY(this.pos.x, this.pos.z) + 0.03, this.pos.z + 0.05);
+    const sc = (0.5 * this.sp.w * this.s * 2) * (1 - this.fly * 0.35) * (1 - Math.min(0.5, bob * 0.8));
+    this.shadow.scale.set(sc, sc, 1);
+  }
+}
+
+export class Animals {
+  constructor(scene, world) {
+    this.scene = scene; this.world = world; this.list = [];
+    this.bits = new Particles(scene, 120, false);
+    const doe = A.makeDeerAtlas('doe'), buck = A.makeDeerAtlas('buck'), fawn = A.makeDeerAtlas('fawn');
+    const rab = ['brown', 'grey', 'white', 'brown', 'grey', 'brown'].map((k) => A.makeRabbitAtlas(k));
+    const birds = ['sparrow', 'robin', 'blue', 'sparrow', 'robin', 'sparrow', 'blue'].map((k) => A.makeBirdAtlas(k));
+    const frog = A.makeFrogAtlas();
+    const add = (kind, atlas, x, z, s = 1) => this.list.push(new Animal(this, kind, atlas, x, z, s));
+    // nai: một đàn phía tây, một con đực phía đông
+    add('deer', buck, -14.6, 1.6, 1); add('deer', doe, -13.3, 3.2, 0.95); add('deer', fawn, -14.4, 4.0, 0.6);
+    add('deer', doe, 14.4, 3.4, 0.95); add('deer', fawn, 15.0, 5.0, 0.6);
+    // thỏ
+    [[3.2, 8.4], [-9.2, -4.8], [12.4, 6.2], [-10.8, 3.8], [8.6, -5.6], [-2.4, -4.6]].forEach(([x, z], i) => add('rabbit', rab[i], x, z));
+    // chim
+    [[-0.4, 6.6], [6.2, 5.6], [-6.2, 7.6], [10.4, -4.2], [-9.8, -4.0], [2.0, -5.4], [-3.6, 9.4]].forEach(([x, z], i) => add('bird', birds[i], x, z));
+    // ếch ở bờ ao
+    [-6, -2.6, 1.2, 5.4].forEach((x) => {
+      const a = Math.acos(THREE.MathUtils.clamp(x / (POND.rx + 0.8), -1, 1));
+      add('frog', frog, POND.cx + Math.cos(a) * (POND.rx + 0.8), POND.cz + Math.sin(a) * (POND.rz + 0.8));
+    });
+    // đặt lại về chỗ trống
+    for (const a of this.list) { if (!a.free(a.pos.x, a.pos.z) && a.kind !== 'bird') a.pickTarget() && (a.pos.x = a.target.x, a.pos.z = a.target.z); }
+  }
+  scare(x, z, r) { for (const a of this.list) if (Math.hypot(a.pos.x - x, a.pos.z - z) < r) a.scare(x, z); }
+  update(dt, hero) { for (const a of this.list) a.update(dt, hero); this.bits.update(dt); }
+}

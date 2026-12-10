@@ -712,3 +712,141 @@ export function makeCart() {
   for (let i = 0; i < 6; i++) { R(x, 9 + i * 4, 5, 3, 5, '#e0a040'); R(x, 9 + i * 4, 5, 3, 1, '#f6d070'); } // rơm/rau củ
   return tex(c);
 }
+
+// ---------------------------------------------------------------- Động vật (atlas 1 hàng, hướng sang phải)
+function animalAtlas(frames, w, h, drawFn, edge = '#241a14') {
+  const [c, x] = cv(w * frames.length, h);
+  frames.forEach((name, i) => {
+    x.save(); x.translate(i * w, 0); x.beginPath(); x.rect(0, 0, w, h); x.clip();
+    drawFn(x, name);
+    x.restore();
+    outline(x, i * w, 0, w, h, edge);
+  });
+  return { tex: tex(c), cols: frames.length, w, h, frames: Object.fromEntries(frames.map((n, i) => [n, i])) };
+}
+
+export const DEER_FRAMES = ['stand', 'walk0', 'walk1', 'run0', 'run1', 'graze', 'graze2', 'alert'];
+export function makeDeerAtlas(kind = 'doe') { // doe: nai cái, buck: nai đực có gạc, fawn: nai con có đốm
+  const buck = kind === 'buck', fawn = kind === 'fawn';
+  const coat = fawn ? '#c98a4c' : '#b87a40', coatD = '#8a5426', coatL = '#d9a064', belly = '#efd8a8', dark = '#3a2414', antler = '#eadcb4';
+  return animalAtlas(DEER_FRAMES, 46, 38, (c, pose) => {
+    const run = pose.startsWith('run'), lowered = run ? 1 : 0;
+    const gnd = 36;
+    // chân: [x, độ lệch phần dưới, nhấc]
+    const legs = {
+      stand: [[11, 0, 0], [14, 0, 0], [30, 0, 0], [33, 0, 0]],
+      alert: [[11, 0, 0], [14, 0, 0], [30, 0, 0], [33, 0, 0]],
+      graze: [[11, 0, 0], [14, 0, 0], [29, 1, 0], [32, 0, 0]], graze2: [[11, 0, 0], [14, 0, 0], [29, 1, 0], [32, 0, 0]],
+      walk0: [[11, -2, 0], [14, 2, 2], [30, 2, 0], [33, -2, 2]],
+      walk1: [[11, 2, 2], [14, -2, 0], [30, -2, 2], [33, 2, 0]],
+      run0: [[10, -5, 0], [13, -3, 2], [31, 5, 0], [34, 3, 2]],
+      run1: [[11, 3, 3], [14, 5, 1], [30, -3, 3], [33, -5, 1]],
+    }[pose];
+    const by = lowered;
+    // đuôi trắng
+    R(c, 6, 14 + by, 4, 3, '#f6eedc'); P(c, 5, 15 + by, '#f6eedc');
+    // chân sau (xa) rồi thân
+    const leg = (lx, off, lift, far) => {
+      const top = 24 + by, bot = gnd - lift;
+      for (let y = top; y < bot; y++) { const o = Math.round((off * (y - top)) / (bot - top)); R(c, lx + o, y, 2, 1, far ? coatD : coat); }
+      R(c, lx + off - (far ? 0 : 0), bot - 1, 3, 2, dark);
+    };
+    leg(legs[0][0], legs[0][1], legs[0][2], true); leg(legs[2][0], legs[2][1], legs[2][2], true);
+    R(c, 8, 14 + by, 28, 11, coat); R(c, 9, 13 + by, 26, 1, coat); R(c, 8, 14 + by, 28, 3, coatD);
+    R(c, 10, 22 + by, 24, 3, belly); R(c, 8, 17 + by, 3, 6, coatL); R(c, 34, 16 + by, 3, 8, coatL);
+    R(c, 12, 14 + by, 14, 1, coatL);
+    if (fawn) for (const [sx, sy] of [[12, 16], [17, 15], [22, 17], [27, 15], [31, 17], [15, 19], [25, 20]]) P(c, sx, sy + by, '#fff6dc');
+    leg(legs[1][0], legs[1][1], legs[1][2], false); leg(legs[3][0], legs[3][1], legs[3][2], false);
+    // cổ + đầu
+    const head = (hx, hy, down) => {
+      if (!down) {
+        R(c, hx, hy, 7, 6, coat); R(c, hx, hy, 7, 2, coatD); R(c, hx + 6, hy + 2, 4, 3, coatL); P(c, hx + 9, hy + 2, dark);
+        P(c, hx + 4, hy + 1, '#fff'); P(c, hx + 4, hy + 2, dark);
+        R(c, hx - 1, hy - 3, 2, 4, coatD); R(c, hx + 2, hy - 3, 2, 4, coat); P(c, hx - 1, hy - 3, '#e8b0a0');
+        if (buck) { line(c, hx + 2, hy - 3, hx - 1, hy - 6, antler, 1); line(c, hx + 3, hy - 3, hx + 5, hy - 6, antler, 1); P(c, hx, hy - 5, antler); P(c, hx - 2, hy - 5, antler); P(c, hx + 4, hy - 5, antler); P(c, hx + 6, hy - 5, antler); }
+      } else {
+        R(c, hx, hy, 6, 6, coat); R(c, hx, hy, 6, 2, coatD); R(c, hx + 1, hy + 5, 5, 3, coatL); P(c, hx + 5, hy + 7, dark);
+        P(c, hx + 1, hy + 2, '#fff'); P(c, hx + 1, hy + 3, dark);
+        R(c, hx - 3, hy - 2, 2, 4, coatD); R(c, hx - 1, hy - 2, 2, 3, coat);
+        if (buck) { line(c, hx - 2, hy - 2, hx + 2, hy - 7, antler, 1); line(c, hx - 1, hy - 2, hx - 5, hy - 5, antler, 1); P(c, hx, hy - 5, antler); }
+      }
+    };
+    if (pose === 'graze' || pose === 'graze2') {
+      line(c, 33, 16, 40, 28, coat, 5); line(c, 33, 16, 40, 28, coatD, 1);
+      head(38 + (pose === 'graze2' ? 1 : 0), 28 + (pose === 'graze2' ? 1 : 0), true);
+    } else if (pose === 'alert') {
+      line(c, 33, 17, 37, 6, coat, 5); line(c, 31, 17, 35, 8, coatD, 1);
+      head(35, 2 + 6 - 4 + 0, false);
+    } else if (run) {
+      line(c, 33, 16, 38, 8, coat, 5);
+      head(37, 6, false);
+    } else {
+      line(c, 33, 16, 37, 9, coat, 5); line(c, 31, 16, 35, 10, coatD, 1);
+      head(36, 6, false);
+    }
+  });
+}
+
+export const RABBIT_FRAMES = ['sit', 'eat0', 'eat1', 'alert', 'hop'];
+export function makeRabbitAtlas(kind = 'brown') {
+  const pal = kind === 'white' ? { f: '#f2efe8', d: '#c9c4b8', l: '#ffffff' } : kind === 'grey' ? { f: '#a8a39a', d: '#7a766e', l: '#d0ccc2' } : { f: '#b8895a', d: '#8a6038', l: '#e0b88a' };
+  return animalAtlas(RABBIT_FRAMES, 26, 22, (c, pose) => {
+    const g = 20;
+    const body = (bx, by, bw, bh) => { R(c, bx, by, bw, bh, pal.f); R(c, bx - 1, by + 2, bw + 2, bh - 3, pal.f); R(c, bx + 1, by + bh - 3, bw - 2, 3, pal.l); };
+    if (pose === 'hop') {
+      body(5, 9, 13, 7); R(c, 3, 11, 5, 5, pal.d);
+      R(c, 17, 7, 6, 6, pal.f); R(c, 22, 9, 2, 3, pal.l); P(c, 23, 9, '#e8909a'); P(c, 20, 9, '#1a1018'); P(c, 20, 8, '#fff');
+      R(c, 9, 5, 8, 2, pal.f); R(c, 9, 6, 8, 1, '#e8a0a8');                           // tai vuốt ra sau
+      R(c, 0, 14, 7, 2, pal.d); R(c, 18, 15, 5, 2, pal.d); R(c, 1, 11, 3, 3, '#fff');  // chân duỗi, đuôi
+      return;
+    }
+    // ngồi
+    const alert = pose === 'alert', low = pose === 'eat0' || pose === 'eat1';
+    body(6, 9, 11, 9); R(c, 5, 11, 5, 7, pal.d); R(c, 2, 12, 3, 3, '#fff'); R(c, 6, 17, 8, 2, pal.d);
+    const hx = low ? 15 : 14, hy = low ? 11 : alert ? 3 : 5 + 1;
+    R(c, hx, hy, 7, 6, pal.f); R(c, hx + 6, hy + 2, 2, 3, pal.l); P(c, hx + 7, hy + 2, '#e8909a'); P(c, hx + 4, hy + 1, '#1a1018'); P(c, hx + 4, hy, '#fff');
+    if (low) {
+      R(c, hx - 3, hy - 2, 6, 2, pal.f); R(c, hx - 3, hy - 1, 6, 1, '#e8a0a8');             // tai cụp
+      if (pose === 'eat1') P(c, hx + 7, hy + 4, '#e8909a');
+      P(c, hx + 8, hy + 5 + (pose === 'eat1' ? 1 : 0), '#7ec04a'); P(c, hx + 9, hy + 5, '#5ba53a');
+      R(c, 15, 16, 4, 3, pal.f);
+    } else {
+      const ey = alert ? -2 : 0;
+      R(c, hx + 1, hy - 7 + ey, 2, 8, pal.f); R(c, hx + 4, hy - 6 + ey, 2, 7, pal.f);
+      P(c, hx + 1, hy - 5 + ey, '#e8a0a8'); P(c, hx + 1, hy - 4 + ey, '#e8a0a8'); P(c, hx + 4, hy - 4 + ey, '#e8a0a8'); P(c, hx + 4, hy - 3 + ey, '#e8a0a8');
+      R(c, 15, alert ? 13 : 15, 3, 4, pal.f);
+    }
+  });
+}
+
+export const BIRD_FRAMES = ['stand', 'peck', 'fly0', 'fly1'];
+export function makeBirdAtlas(kind = 'sparrow') {
+  const pal = { sparrow: { b: '#9a7650', w: '#6b4c30', u: '#d8c29a', h: '#7a5a3a' }, robin: { b: '#7a6a58', w: '#5a4c40', u: '#e0582a', h: '#6a5a4a' }, blue: { b: '#4a88d8', w: '#2f5fa8', u: '#f0e4c8', h: '#3c76c4' } }[kind];
+  return animalAtlas(BIRD_FRAMES, 18, 16, (c, pose) => {
+    const fly = pose.startsWith('fly'), peck = pose === 'peck';
+    const hy = peck ? 6 : 3, hx = peck ? 11 : 10;
+    R(c, 4, peck ? 6 : 5, 9, 6, pal.b); R(c, 5, peck ? 9 : 8, 8, 3, pal.u);
+    R(c, 0, peck ? 3 : 6, 5, 2, pal.w);                                         // đuôi
+    R(c, hx, hy, 5, 5, pal.h); P(c, hx + 3, hy + 1, '#111'); P(c, hx + 3, hy, '#fff');
+    R(c, hx + 5, hy + 2, 2, 1, '#f0b830'); if (peck) P(c, hx + 6, hy + 3, '#f0b830');
+    if (!fly) { R(c, 6, 11, 1, 3, '#4a3a2a'); R(c, 9, 11, 1, 3, '#4a3a2a'); R(c, 5, 14, 3, 1, '#4a3a2a'); R(c, 8, 14, 3, 1, '#4a3a2a'); }
+    if (pose === 'fly0') { line(c, 8, 6, 5, 0, pal.w, 2); line(c, 9, 6, 11, 0, pal.w, 2); }
+    else if (pose === 'fly1') { line(c, 7, 8, 3, 13, pal.w, 2); line(c, 9, 8, 13, 13, pal.w, 2); }
+    else R(c, 5, peck ? 7 : 6, 6, 3, pal.w);
+  });
+}
+
+export const FROG_FRAMES = ['sit', 'hop', 'croak'];
+export function makeFrogAtlas() {
+  return animalAtlas(FROG_FRAMES, 14, 11, (c, pose) => {
+    const g = '#5aa83a', gd = '#3a7a2a', gl = '#9ad060';
+    if (pose === 'hop') {
+      R(c, 2, 3, 8, 4, g); R(c, 8, 2, 3, 3, g); P(c, 9, 2, '#fff'); P(c, 10, 3, '#111'); R(c, 0, 6, 4, 1, gd); R(c, 10, 6, 3, 1, gd); R(c, 3, 3, 5, 1, gl);
+      return;
+    }
+    R(c, 2, 4, 9, 5, g); R(c, 3, 3, 7, 1, g); R(c, 3, 4, 6, 1, gl); R(c, 3, 8, 9, 1, gd);
+    R(c, 8, 1, 3, 3, g); P(c, 9, 1, '#fff'); P(c, 10, 2, '#111'); R(c, 1, 7, 4, 3, gd); R(c, 9, 8, 3, 2, gd);
+    P(c, 4, 5, gd); P(c, 6, 6, gd); P(c, 7, 4, gd);
+    if (pose === 'croak') { R(c, 9, 5, 4, 4, '#f4e07a'); R(c, 10, 6, 2, 2, '#fff2a0'); }
+  });
+}

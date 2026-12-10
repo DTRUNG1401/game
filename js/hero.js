@@ -151,7 +151,7 @@ export class Hero {
   // 1) Chém Nguyệt
   slash() {
     const a = this.aim(3.4, 70); this.face2(a);
-    this.setPose('slash', 0.34); this.lock = 0.34;
+    this.setPose('slash', 0.34); this.lock = 0.34; this.hooks.scare && this.hooks.scare(this.pos.x, this.pos.z, 3.5);
     this.tryMove(a.x * 0.3, a.z * 0.3);
     const origin = this.pos.clone();
     this.later(0.09, () => {
@@ -222,6 +222,7 @@ export class Hero {
   }
   explode(x, z) {
     const y = groundY(x, z);
+    this.hooks.scare && this.hooks.scare(x, z, 7);
     for (const d of this.alive()) {
       const dist = Math.hypot(d.x - x, d.z - z);
       if (dist < 2.1) d.hit(Math.round(rand(20, 28)), (d.x - x) / Math.max(dist, 0.1), (d.z - z) / Math.max(dist, 0.1), 2.4);

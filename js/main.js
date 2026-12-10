@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { World, PLAY, FIRE, PITCH } from './world.js';
 import { Hero, SKILLS } from './hero.js';
+import { Animals } from './animals.js';
 import { Post } from './post.js';
 import { pointScale } from './fx.js';
 import { UI } from './ui.js';
@@ -39,6 +40,7 @@ const hero = new Hero(scene, world, {
   hitstop: (t) => { state.hitstop = Math.max(state.hitstop, t); },
   flash: (v) => { state.flash = Math.max(state.flash, v); },
   project,
+  scare: (x, z, r) => animals.scare(x, z, r),
   noEnergy: () => UI.toast('Không đủ năng lượng!', 900),
   onDeath: () => UI.toast('Aric gục ngã... đang hồi sinh bên đống lửa', 2400),
   onRespawn: () => UI.toast('Hồi sinh!', 1200),
@@ -50,6 +52,7 @@ const hero = new Hero(scene, world, {
   },
 });
 
+const animals = new Animals(scene, world);
 UI.onSkill = (i) => { if (!hero.useSkill(i, UI)) UI.flashSkill(i); };
 UI.onStart = () => UI.toast('Dùng 4 kỹ năng ở góc phải để đánh bù nhìn gỗ!', 3800);
 
@@ -87,6 +90,7 @@ function loop(now) {
   dt *= window.__timeScale ?? 1; // (dùng khi kiểm thử: làm chậm thời gian)
   if (state.hitstop > 0) { state.hitstop -= dt; dt *= 0.08; }
   world.update(dt, camera);
+  animals.update(dt, hero);
   hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
   state.shake *= Math.pow(0.0004, dt); if (state.shake < 0.002) state.shake = 0;
   state.flash *= Math.pow(0.002, dt);
@@ -107,4 +111,4 @@ function loop(now) {
   }
 }
 requestAnimationFrame(loop);
-window.G = { scene, world, hero, camera, renderer, post, UI, state };
+window.G = { animals, scene, world, hero, camera, renderer, post, UI, state };
