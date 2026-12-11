@@ -7,6 +7,8 @@ Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`), toàn bộ pix
 Âm nhạc và âm thanh cũng do code tạo ra bằng **Web Audio** có sẵn trong trình duyệt (không có tệp âm thanh, không thêm thư viện).
 Cần trình duyệt có **WebGL**.
 
+Cốt truyện và định hướng nội dung (nông trại – chăn nuôi – diệt quái lấy kinh nghiệm): [`docs/cot-chuyen.md`](docs/cot-chuyen.md).
+
 ## Chạy thử
 
 ```bash
