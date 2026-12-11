@@ -344,22 +344,24 @@ B và C vẫn là kết trọn vẹn để ai cũng xem hết truyện.
 
 ## 13. Đối chiếu với game hiện tại và thứ tự làm
 
-**Đã có:** thế giới sáu khu; Aric với bốn kĩ năng, thanh máu và năng lượng; hình nộm và bia tập; động vật (cừu, bò, gà, nai, thỏ, cáo, sóc, chim, ếch) và cá;
-mười thửa ruộng, ba chuồng, cối xay gió, kho thóc, tổ ong, vườn táo cam (hiện mới là cảnh); nhà sư tụng kinh; biển chỉ đường, bảng thông báo, đống lửa chính;
-nhạc, chuông chùa, mõ, tiếng tụng kinh, dế (chuông chùa nay có thể thành **chuông chiều**, mõ và tụng kinh thành **vòng kinh**).
+**Đã có (cập nhật sau khi làm xong Mở đầu + Hồi 1):** thế giới sáu khu; Aric với bốn kĩ năng (mở dần theo truyện), thanh máu và năng lượng; hình nộm và bia tập;
+động vật (cừu, bò, gà, nai, thỏ, cáo, sóc, chim, ếch) và cá; nhà sư tụng kinh; biển chỉ đường, bảng thông báo, đống lửa chính; nhạc, chuông chùa, mõ, tiếng tụng kinh, dế.
+Mới thêm: **hộp thoại, nhân vật phụ nói chuyện, sổ nhiệm vụ (Q), thư, thẻ chương, chữ trên biển**; **kinh nghiệm – cấp độ (tối đa cấp 12) và túi đồ**;
+**Quái Tro** (Sâu Mục, Chuột Tro, Quạ Tro, Cáo Đuôi Lửa, trùm Mẹ Sâu Mục); **chu kỳ ngày – chiều – đêm** với chuông chiều và đợt quái;
+**ba thửa ruộng trồng được** (cuốc, gieo, tưới, lớn qua đêm, gặt, đốt rơm bằng Cầu Lửa, Tro Mịn bón đất); lễ cúng đầu mùa; tiếng động riêng cho quái, ruộng và các cảnh truyện.
 
-**Chưa có:** hộp thoại và nhân vật nói chuyện; sổ nhiệm vụ; kinh nghiệm và cấp độ; quái vật; trồng trọt (gieo, tưới, gặt) và túi đồ; chăn nuôi (cho ăn, thu trứng sữa len);
-nấu ăn; chu kỳ ban ngày – hoàng hôn; lưu game.
+**Chưa có:** Hồi 2 trở đi; chăn nuôi (cho ăn, thu trứng sữa len); nấu ăn và Độ No Ấm đầy đủ (hiện chỉ là con số tăng khi cúng và đốt rơm); lưu game
+(dữ liệu cấp độ và túi đồ đã tách thành dữ liệu thuần để lưu được); các thửa ruộng còn lại trong cảnh vẫn chỉ để ngắm; Lướt Gió và Phượng Hoàng chưa có chỗ mở khoá trong truyện.
 
 **Thứ tự làm đề xuất** (mỗi bước đều chơi được):
-1. **Khung truyện:** màn mở đầu, hộp thoại, sổ nhiệm vụ, thư gửi Đồng Vàng, chữ trên biển.
-2. **Quái + kinh nghiệm + cấp độ + chuông chiều:** Sâu Mục, Quạ Tro, Chuột Tro, Cáo Đuôi Lửa, Mẹ Sâu Mục — đủ để chơi hết **Mở đầu + Hồi 1** từ đầu đến cuối.
-3. **Trồng trọt:** gieo – tưới – gặt trên các thửa, túi đồ, Tro Mịn bón ruộng, Hạt Giống Của Lửa.
+1. ✅ **Khung truyện:** màn mở đầu, hộp thoại, sổ nhiệm vụ, thư gửi Đồng Vàng, chữ trên biển.
+2. ✅ **Quái + kinh nghiệm + cấp độ + chuông chiều:** Sâu Mục, Quạ Tro, Chuột Tro, Cáo Đuôi Lửa, Mẹ Sâu Mục — đủ để chơi hết **Mở đầu + Hồi 1** từ đầu đến cuối.
+3. ✅ **Trồng trọt:** gieo – tưới – gặt trên các thửa, túi đồ, Tro Mịn bón ruộng, Hạt Giống Của Lửa.
 4. **Chăn nuôi + nấu ăn + Độ No Ấm:** Hồi 2.
 5. **Hồi 3 và Hồi 4**, rồi ba kết thúc.
 
 **Những chỗ cần bạn chốt:**
-- Khoá kĩ năng dần theo cốt truyện, hay mở sẵn cả bốn như hiện tại?
-- Có thêm chu kỳ ngày – hoàng hôn – đêm (trời đổi màu, đèn lồng sáng) hay chỉ cần "đợt quái" theo chuông chiều?
-- Giọng truyện: giữ ấm áp như hiện tại, hay muốn buồn/bi tráng hơn hoặc vui hơn?
-- Giữ hay bỏ Cô Mơ (chợ phiên, tiền tệ) và Than (cáo đồng hành)?
+- Khoá kĩ năng dần theo cốt truyện, hay mở sẵn cả bốn như hiện tại? — *Đang dùng: mở dần (đầu truyện chỉ Chém Nguyệt, Cầu Lửa học ở ngày gặt); nút "Chơi thử kĩ năng" vẫn mở sẵn cả bốn. Đổi được.*
+- Có thêm chu kỳ ngày – hoàng hôn – đêm (trời đổi màu, đèn lồng sáng) hay chỉ cần "đợt quái" theo chuông chiều? — *Đang dùng: có chu kỳ ngày – chiều – đêm, trời đổi màu theo buổi.*
+- Giọng truyện: giữ ấm áp như hiện tại, hay muốn buồn/bi tráng hơn hoặc vui hơn? — *Đang dùng: ấm áp, hơi hài, chỗ buồn nói nhẹ.*
+- Giữ hay bỏ Cô Mơ (chợ phiên, tiền tệ) và Than (cáo đồng hành)? — *Đang dùng: Cô Mơ có mặt trong làng (chưa có chợ phiên), Than chưa xuất hiện.*

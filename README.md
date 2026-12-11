@@ -9,6 +9,9 @@ Cần trình duyệt có **WebGL**.
 
 Cốt truyện và định hướng nội dung (nông trại – chăn nuôi – diệt quái lấy kinh nghiệm): [`docs/cot-chuyen.md`](docs/cot-chuyen.md).
 
+**Hiện chơi được Mở đầu + Hồi 1** (bấm *Bắt đầu truyện*): hội thoại, nhiệm vụ, ngày – đêm, quái vật, kinh nghiệm – cấp độ, trồng trọt, trùm cuối Hồi 1,
+rồi chơi tự do. Từ Hồi 2 trở đi (chăn nuôi, nấu ăn, Độ No Ấm đầy đủ, lưu game…) **chưa có**.
+
 ## Chạy thử
 
 ```bash
@@ -26,6 +29,23 @@ python3 -m http.server 8000
 | 4 | U / I / 4 / ; | Phượng Hoàng Bùng Nổ — vòng lửa diện rộng | 9s |
 
 Di chuyển: joystick ảo bên trái (cảm ứng) hoặc WASD / phím mũi tên. Có thể đánh vào các hình nộm để thử.
+
+## Truyện: Mở đầu + Hồi 1
+
+| Phần | Diễn biến |
+|---|---|
+| **Mở đầu — Chuông chiều đầu tiên** | Aric ngã gục bên giếng Làng Xanh. Chuông chiều điểm, ba con Sâu Mục kéo tới — chém chúng (học cách đánh). Sư trưởng Từ Quang cho chiếc cuốc và **Hạt Giống Của Lửa**, gieo cạnh Lửa Làng. Đêm: thư số 1 gửi bà con Đồng Vàng |
+| **Hồi 1 — Một nắng hai sương** | Sáng hôm sau gặp Bà Tám ở nông trại phía đông: nhận ba thửa ruộng, hạt giống, bình tưới. Mỗi ngày **cuốc → gieo → tưới** (múc nước ở mương phía bắc). Chiều chuông điểm, Quái Tro tới phá ruộng: đợt 1 sâu – chuột – quạ; đợt 2 có **Cáo Đuôi Lửa** (chạy tới đâu lửa cháy tới đó, dập bằng nước). Ngày thứ ba lúa chín: gặt, Sư trưởng dạy **Cầu Lửa**, đốt rơm thành tro ấm (thửa sau cho nhiều lúa hơn), rồi trùm **Mẹ Sâu Mục** trồi lên từ ruộng lúa nước (phá hai bọc trứng trên lưng trước thì nó mới nổi điên). Sáng sau, mang lúa lên Sân thiền **cúng đầu mùa**, thư số 2, hết Hồi 1 |
+| **Sau Hồi 1** | Chơi tự do: ngày và đêm vẫn luân phiên, mỗi chiều vẫn có đợt quái, vẫn lên cấp và gieo gặt |
+
+- **Điều khiển thêm:** **E** (hoặc nút hành động hiện bên phải trên cảm ứng) để cuốc, gieo, tưới, múc nước, gặt, nói chuyện, đọc biển; **Q** hoặc nút sổ tay ở góc phải trên mở *Nhiệm vụ / Túi đồ / Aric*;
+  chạm màn hình hoặc bấm Space / Enter / E / J để qua lời thoại.
+- **Kĩ năng mở dần theo truyện:** đầu truyện chỉ có Chém Nguyệt; Cầu Lửa học ở ngày gặt đầu tiên; Lướt Gió và Phượng Hoàng "sẽ mở ở các hồi sau".
+  Nút **Chơi thử kĩ năng (không truyện)** ở màn hình chính mở sẵn cả bốn để thử trên hình nộm.
+- **Kinh nghiệm và cấp độ:** hạ quái, gặt lúa, đốt rơm đều cho kinh nghiệm; tối đa cấp 12; mỗi cấp +10 máu, +5 năng lượng, +4% sát thương.
+- **Quái Tro:** Sâu Mục, Chuột Tro, Quạ Tro (bay tới mổ lúa), Cáo Đuôi Lửa, Mẹ Sâu Mục (trùm). Có thể rơi Tro Mịn (rắc khi gieo để thửa cho nhiều lúa hơn) và Tro Tinh.
+- **Ngày – đêm:** sáng làm ruộng → chiều chuông điểm, quái tới → đêm (màn tối chuyển cảnh, lúa chỉ lớn nếu đã tưới) → sáng.
+- **Chưa có lưu game:** tải lại trang là chơi lại từ đầu (dữ liệu nhân vật đã tách thành dữ liệu thuần để thêm lưu game sau).
 
 ## Bản đồ
 
@@ -90,5 +110,13 @@ Máy yếu (ít nhân CPU hoặc ít RAM) tự dùng **chế độ nhẹ** (bớ
 - `js/music.js` — bản nhạc "Hoàng Hôn Làng Xanh" và cách phối theo từng khu
 - `js/sfx.js` — tiếng bước chân, kĩ năng, động vật, nhà sư, gió/nước/lửa
 - `js/sound.js` — cầu nối với game (nhân vật, động vật, khu vực), nút loa, bảng chỉnh âm lượng, phím M
+- `js/story.js` — kịch bản Mở đầu + Hồi 1 (chạy bất đồng bộ theo thời gian game): ngày – đêm, đợt quái, trùm, lễ cúng, thư, chơi tự do
+- `js/talk.js` — hộp thoại có chữ chạy, màn chữ mở đầu, thư, thẻ chương, màn tối chuyển cảnh
+- `js/npcs.js`, `js/npcart.js` — nhân vật phụ (đi bộ, quay mặt, nói chuyện, va chạm nhẹ) và pixel art của họ
+- `js/monsters.js`, `js/monsterart.js` — Quái Tro: hành vi, chỉ số, thanh máu, Mẹ Sâu Mục; pixel art quái
+- `js/farm.js`, `js/farmart.js` — ba thửa ruộng: cuốc, gieo, tưới, lớn qua đêm, gặt, đốt rơm, lửa lan, quạ phá; hình cây trồng theo từng trạng thái
+- `js/rpg.js` — kinh nghiệm, cấp độ, túi đồ, Độ No Ấm (dữ liệu thuần, sẵn sàng để lưu game)
+- `js/interact.js` — điểm tương tác và nút "E"
+- `js/daylight.js` — đổi màu trời theo buổi (sáng, chiều, đêm)
 - `js/ui.js` — joystick, nút kĩ năng, bàn phím
 - `js/main.js` — vòng lặp, camera, renderer

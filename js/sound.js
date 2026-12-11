@@ -256,6 +256,18 @@ export const Sound = {
   noEnergy() { if (ready()) try { S.sfx.noEnergy(); } catch (e) { fail(e); } },
   dummyHit(kind, x, z, crit, kill) { if (ready()) try { S.sfx.dummyHit(kind, x, z, crit, kill); } catch (e) { fail(e); } },
   ui(kind) { if (ready()) try { S.sfx.ui(kind); } catch (e) { fail(e); } },
+  // quái vật / trồng trọt: có vị trí (nghe nhỏ dần theo khoảng cách); truyện: ngay tai người chơi
+  mon(what, kind, x, z, strong) { if (ready()) try { S.sfx.mon(what, kind, x, z, strong); } catch (e) { fail(e); } },
+  farm(what, x, z) { if (ready()) try { S.sfx.farm(what, x, z); } catch (e) { fail(e); } },
+  story(what) {
+    if (!ready()) return;
+    try {
+      S.sfx.story(what);
+      // những khoảnh khắc lớn: nhạc nền lùi xuống một lúc cho tiếng chuông / tiếng gầm nổi lên
+      const DUCK = { bell: [0.55, 6000], ceremony: [0.55, 7000], rumble: [0.5, 4500], roar: [0.5, 3800] }[what];
+      if (DUCK) { S.music.duck(DUCK[0], 0.1); clearTimeout(S.ducking); S.ducking = setTimeout(() => S.music && S.music.duck(1, 0.8), DUCK[1]); }
+    } catch (e) { fail(e); }
+  },
 
   // số liệu cho kiểm thử
   debug() { return { on: S.on, run: S.run, state: S.ctx && S.ctx.state, cat: S.cat, zone: S.zn, voices: S.eng ? { ...S.eng.v } : null, errors: S.errors, bucket: S.bucket, fireG: S.fireG, surf: S.surf, music: S.music ? { slot: S.music.slot, mix: { ...S.music.mix } } : null }; },

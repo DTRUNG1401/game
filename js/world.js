@@ -796,7 +796,8 @@ export class World {
     }
     for (const s of this.sway) s.rotation.z = Math.sin(t * 0.8 + s.userData.phase) * 0.012;
     for (const f of this.flutter) { const u = f.userData; f.rotation.z = Math.sin(t * u.sp + u.phase) * u.amp; f.scale.x = u.flip * (1 + 0.05 * Math.sin(t * u.sp * 1.7 + u.phase)); }
-    for (const r of this.rays) r.material.opacity = 0.07 + 0.05 * Math.sin(t * 0.5 + r.userData.phase);
+    const rk = this.rayK ?? 1;
+    for (const r of this.rays) r.material.opacity = (0.07 + 0.05 * Math.sin(t * 0.5 + r.userData.phase)) * rk;
     this.dapple.offset.set(t * 0.004, t * 0.002);
     this.cloudShadow.offset.set(t * 0.006, t * 0.0025);
     if (this.mill) this.mill.rotation.z -= dt * 0.55;

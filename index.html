@@ -17,9 +17,11 @@
   <div id="fx-layer"></div>
 
   <div id="hud">
-    <div class="portrait">A</div>
-    <div class="who"><b>Aric</b><span>Kiếm sĩ Lửa</span><div class="hp"><i id="hp-fill"></i><em id="hp-text">100/100</em></div><div class="en"><i id="en-fill"></i><em id="en-text">100/100</em></div></div>
+    <div class="portrait">A<small id="lv-badge">1</small></div>
+    <div class="who"><b>Aric</b><span>Kiếm sĩ Lửa</span><div class="hp"><i id="hp-fill"></i><em id="hp-text">100/100</em></div><div class="en"><i id="en-fill"></i><em id="en-text">100/100</em></div><div class="xp" title="Kinh nghiệm"><i id="xp-fill"></i></div></div>
   </div>
+  <div id="tracker" hidden><b id="tr-title"></b><span id="tr-obj"></span><small id="tr-warm"></small></div>
+  <div id="boss" hidden><b id="boss-name"></b><div class="bar"><i id="boss-fill"></i><u id="boss-sac"></u></div></div>
   <div id="toast" role="status"></div>
 
   <!-- Âm thanh: nút loa + bảng chỉnh to nhỏ -->
@@ -30,6 +32,9 @@
       <path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
     </svg>
   </button>
+  <button id="btn-book" type="button" aria-label="Sổ tay" title="Sổ tay (Q)">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h10.5a2.5 2.5 0 012.5 2.5v12.5H7.5A2.5 2.5 0 015 17V4.5z"/><path d="M5 17a2.5 2.5 0 012.5-2.5H18"/><path d="M9 8h5"/></svg>
+  </button>
   <div id="sound-panel" hidden>
     <button id="snd-toggle" type="button">Tắt tiếng</button>
     <label>Nhạc nền<input id="vol-music" type="range" min="0" max="100" step="1" value="70"></label>
@@ -37,6 +42,10 @@
     <label>Môi trường<input id="vol-amb" type="range" min="0" max="100" step="1" value="70"></label>
     <small>Phím M: tắt/bật nhanh</small>
   </div>
+
+  <button id="act" type="button" hidden><kbd>E</kbd><span id="act-label"></span></button>
+  <div id="hint" hidden></div>
+  <div id="marker" hidden><i></i></div>
 
   <!-- Điều khiển cảm ứng -->
   <div id="controls">
@@ -49,12 +58,31 @@
   <div id="title">
     <div class="title-card">
       <h1>Làng Xanh</h1>
-      <p class="sub">Aric, Kiếm sĩ Lửa · bản thử nghiệm HD-2D</p>
+      <p class="sub">Hạt Giống Của Lửa · Mở đầu &amp; Hồi 1</p>
       <ul id="skill-list"></ul>
-      <button id="btn-start" type="button">Bắt đầu</button>
+      <button id="btn-start" type="button">Bắt đầu truyện</button>
+      <button id="btn-sandbox" type="button">Chơi thử kĩ năng (không truyện)</button>
       <p class="help snd">&#128266; Game có nhạc nền và âm thanh dịu nhẹ — hãy bật loa hoặc đeo tai nghe</p>
       <p class="help touch-only">Xoay ngang điện thoại · Chạm giữ nửa trái màn hình để di chuyển</p>
-      <p class="help desk-only">WASD / mũi tên: di chuyển · J K L U (hoặc phím 1-4): kỹ năng</p>
+      <p class="help desk-only">WASD / mũi tên: di chuyển · J K L U (phím 1-4): kĩ năng · E: tương tác · Q: sổ tay</p>
+    </div>
+  </div>
+
+  <div id="veil"></div>
+  <div id="talk" hidden>
+    <div class="talk-box">
+      <div class="talk-face" id="talk-face">A</div>
+      <div class="talk-main"><b id="talk-name"></b><p id="talk-text"></p></div>
+      <i class="talk-next">&#9660;</i>
+    </div>
+  </div>
+  <div id="intro" hidden><p id="intro-text"></p><small>Chạm để tiếp tục</small></div>
+  <div id="letter" hidden><div class="paper"><h3 id="letter-to"></h3><p id="letter-body"></p><em id="letter-sign"></em><small>Chạm để tiếp tục</small></div></div>
+  <div id="card" hidden><h2 id="card-title"></h2><p id="card-sub"></p></div>
+  <div id="book" hidden>
+    <div class="book-card">
+      <div class="tabs"><button type="button" data-tab="quest" class="on">Nhiệm vụ</button><button type="button" data-tab="bag">Túi đồ</button><button type="button" data-tab="hero">Aric</button><button type="button" id="book-close" aria-label="Đóng">&#10005;</button></div>
+      <div id="book-body"></div>
     </div>
   </div>
 

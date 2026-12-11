@@ -6,7 +6,8 @@ const FRAG = `
 precision highp float;
 uniform sampler2D tDiffuse;
 uniform vec2 res;
-uniform float focusY, focusW, blurPx, bloomPx, bloomK, bloomThr, flash, time;
+uniform float focusY, focusW, blurPx, bloomPx, bloomK, bloomThr, flash, time, keep;
+uniform vec3 tint;
 varying vec2 vUv;
 void main(){
   vec3 col = texture2D(tDiffuse, vUv).rgb;
@@ -40,7 +41,8 @@ void main(){
   float l = dot(base, vec3(0.299, 0.587, 0.114));
   base = mix(vec3(l), base, 1.16);
   base = (base - 0.5) * 1.07 + 0.5;
-  base *= vec3(1.05, 1.0, 0.93);
+  float lm = max(base.r, max(base.g, base.b));   // nguồn sáng (lửa, đèn) giữ nguyên độ sáng khi trời tối
+  base *= mix(tint, vec3(1.05, 1.0, 0.93), smoothstep(0.7, 1.2, lm) * keep);
   // --- vignette
   vec2 q = vUv - 0.5;
   float v = smoothstep(0.95, 0.30, length(q * vec2(1.0, 1.15)));
@@ -61,6 +63,7 @@ export class Post {
       tDiffuse: { value: this.rt.texture }, res: { value: new THREE.Vector2(1, 1) },
       focusY: { value: 0.45 }, focusW: { value: 0.14 }, blurPx: { value: 6 },
       bloomPx: { value: 9 }, bloomK: { value: 0.8 }, bloomThr: { value: 0.78 }, flash: { value: 0 }, time: { value: 0 },
+      tint: { value: new THREE.Vector3(1.05, 1.0, 0.93) }, keep: { value: 0 },
     };
     this.mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false });
     this.quad = new THREE.Mesh(g, this.mat);

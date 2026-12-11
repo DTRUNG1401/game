@@ -33,6 +33,9 @@ export class Hero {
     this.walkT = 0; this.moving = false;
     this.timers = []; this.fx = []; this.projectiles = []; this.dashState = null; this.ultState = null; this.ghostT = 0;
     this.dummies = [];
+    this.extraTargets = [];                // quái vật và mục tiêu khác (cùng giao diện với hình nộm)
+    this.dmgMul = 1; this.lying = false; this.respawnAt = { x: 0.5, z: 6.5 };
+    this.unlocked = [true, true, true, true];   // kĩ năng mở dần theo truyện
 
     // Sprite nhân vật (atlas 12 tư thế x 3 hướng, vẽ chi tiết hơn thế giới: 24 điểm ảnh / đơn vị)
     this.atlas = H.makeHeroAtlas();
@@ -93,7 +96,7 @@ export class Hero {
   }
   later(t, fn) { this.timers.push({ t, fn }); }
   addFx(fn) { this.fx.push(fn); }
-  alive() { return this.dummies.filter((d) => d.alive); }
+  alive() { const a = this.dummies.filter((d) => d.alive); for (const d of this.extraTargets) if (d.alive && d.hittable !== false) a.push(d); return a; }
   inputDir(ui) { const m = ui.move(); return Math.hypot(m.x, m.z) > 0.2 ? m : null; }
 
   // Tự ngắm nhẹ: nếu có hình nộm gần hướng nhìn thì quay về phía nó
@@ -121,7 +124,7 @@ export class Hero {
   }
   heal(n) { if (!this.dead) this.hp = Math.min(this.maxHp, this.hp + n); }
   respawn() {
-    this.dead = false; this.hp = this.maxHp; this.en = this.maxEn; this.invuln = 1.5; this.pos.set(0.5, 0, 6.5); this.lock = 0; this.mesh.rotation.z = 0;
+    this.dead = false; this.hp = this.maxHp; this.en = this.maxEn; this.invuln = 1.5; this.pos.set(this.respawnAt.x, 0, this.respawnAt.z); this.lock = 0; this.mesh.rotation.z = 0; this.lying = false;
     Sound.respawn(); this.hooks.onRespawn && this.hooks.onRespawn();
   }
   setPose(p, t) { this.pose = p; this.poseT = t; this.poseDur = Math.max(t, 0.001); }
@@ -188,6 +191,7 @@ export class Hero {
   // ------------------------------------------------------------------ Kỹ năng
   useSkill(i, ui) {
     if (this.dead || this.cd[i] > 0 || this.lock > 0 || this.ultState) return false;
+    if (!this.unlocked[i]) { this.hooks.locked && this.hooks.locked(i); return false; }
     if (this.en < SKILLS[i].cost) { this.hooks.noEnergy && this.hooks.noEnergy(); Sound.noEnergy(); return false; }
     this.en -= SKILLS[i].cost; this.enT = 0; Sound.skill(i);
     [this.slash, this.fireball, this.dashSkill, this.ultimate][i].call(this, ui);
@@ -208,7 +212,7 @@ export class Hero {
         if (dist > 2.7) continue;
         const cos = (dx * a.x + dz * a.z) / Math.max(dist, 0.001);
         if (cos < Math.cos(THREE.MathUtils.degToRad(80)) && dist > 0.9) continue;
-        d.hit(Math.round(rand(16, 22)), a.x, a.z, 1.4); hit++;
+        d.hit(Math.round(rand(16, 22) * this.dmgMul), a.x, a.z, 1.4); hit++;
         this.burst(d.x, 1.0, d.z, 18, [1, 0.95, 0.6, 1], [1, 0.4, 0.1, 0], 5);
         this.star(d.x, 1.15, d.z, 2.3, 0.24);
       }
@@ -280,16 +284,17 @@ export class Hero {
       if (Math.random() < 0.5) this.dust.emit({ x: p.x - p.dx * 0.8, y: y + rand(-0.1, 0.3), z: p.z - p.dz * 0.8, vx: rand(-0.3, 0.3), vy: rand(0.2, 0.7), vz: rand(-0.3, 0.3), life: rand(0.6, 1.0), s0: 0.3, s1: 0.9, c0: [0.3, 0.26, 0.24, 0.4], c1: [0.36, 0.33, 0.3, 0] });
       let boom = p.dist > 12;
       if (!boom && this.world.blocked(p.x, p.z, 0.1)) boom = true;
+      if (!boom && this.hooks.shouldBoom && this.hooks.shouldBoom(p.x, p.z)) boom = true;   // bay vào thửa rơm là nổ ngay: bắn từ xa vẫn đốt đúng thửa
       if (!boom) for (const d of this.alive()) if (Math.hypot(d.x - p.x, d.z - p.z) < 0.75) { boom = true; break; }
       if (boom) { this.explode(p.x, p.z); this.kill(p.comet); this.kill(p.core); this.kill(p.halo); this.dispose(p.ground); this.projectiles.splice(i, 1); if (!this.projectiles.length) this.fbLight.intensity = 0; }
     }
   }
   explode(x, z) {
     const y = groundY(x, z); Sound.explode(x, z);
-    this.hooks.scare && this.hooks.scare(x, z, 7);
+    this.hooks.scare && this.hooks.scare(x, z, 7); this.hooks.explode && this.hooks.explode(x, z, 2.1);
     for (const d of this.alive()) {
       const dist = Math.hypot(d.x - x, d.z - z);
-      if (dist < 2.1) d.hit(Math.round(rand(20, 28)), (d.x - x) / Math.max(dist, 0.1), (d.z - z) / Math.max(dist, 0.1), 2.4);
+      if (dist < 2.1) d.hit(Math.round(rand(20, 28) * this.dmgMul), (d.x - x) / Math.max(dist, 0.1), (d.z - z) / Math.max(dist, 0.1), 2.4);
     }
     this.pop(this.t.glow, x, y + 0.9, z, 3.2, 9.5, 0xfff2c8, 0.24, 1);          // chớp trắng
     this.pop(this.t.glow, x, y + 0.9, z, 2.4, 7.0, 0xff7a2a, 0.5, 0.9);          // quầng lửa cam
@@ -424,10 +429,10 @@ export class Hero {
     });
   }
   fireNova(cx, cz) {
-    const y = groundY(cx, cz);
+    const y = groundY(cx, cz); this.hooks.explode && this.hooks.explode(cx, cz, 4.8);
     for (const d of this.alive()) {
       const dist = Math.hypot(d.x - cx, d.z - cz);
-      if (dist < 4.8) d.hit(Math.round(rand(44, 54)), (d.x - cx) / Math.max(dist, 0.1), (d.z - cz) / Math.max(dist, 0.1), 3.4, true);
+      if (dist < 4.8) d.hit(Math.round(rand(44, 54) * this.dmgMul), (d.x - cx) / Math.max(dist, 0.1), (d.z - cz) / Math.max(dist, 0.1), 3.4, true);
     }
     this.ring(cx, cz, 11, 0xffd080, 0.55); this.ring(cx, cz, 8, 0xff6a24, 0.45, 0.09); this.ring(cx, cz, 5, 0xfff0c0, 0.3, 0.1);
     this.pop(this.t.glow, cx, y + 1.2, cz, 3, 8.5, 0xffe8b0, 0.22, 0.75);
@@ -571,8 +576,13 @@ export class Hero {
       if (nearFire) this.heal(12 * dt); else if (this.sinceHit > 4) this.heal(2 * dt);
       this.mesh.visible = !(this.invuln > 0 && Math.floor(this.invuln * 14) % 2);
     } else {
-      this.mesh.visible = true; this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, -this.flip * 1.45, Math.min(1, dt * 8));
+      this.mesh.visible = true;
       this.deadT -= dt; if (this.deadT <= 0) this.respawn();
+    }
+    { // nằm xuống khi gục / kiệt sức (cảnh truyện), đứng dậy lại về 0
+      const lie = this.dead || this.lying, tz = lie ? -this.flip * 1.45 : 0;
+      this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, tz, Math.min(1, dt * (lie ? 8 : 6)));
+      if (!lie && Math.abs(this.mesh.rotation.z) < 0.003) this.mesh.rotation.z = 0;
     }
 
     // Năng lượng lửa quanh nhân vật (mạnh hơn khi dùng chiêu / chạy / lướt)
@@ -633,6 +643,7 @@ class Dummy {
     this.hero.hooks.damageNumber(this.x, this.K.numY, this.z, dmg, crit);
     Sound.dummyHit(this.kind, this.x, this.z, crit, this.hp <= 0);
     if (this.hp <= 0) {
+      this.hero.hooks.dummyDown && this.hero.hooks.dummyDown(this);
       this.alive = false; this.respawn = 3.2; this.mesh.visible = false; this.shadow.visible = false; this.col.r = 0;
       this.hero.burst(this.x, 1.0, this.z, 40, [1, 0.9, 0.5, 1], [1, 0.35, 0.1, 0], 6);
       for (let k = 0; k < 16; k++) this.hero.dust.emit({ x: this.x + rand(-0.4, 0.4), y: 0.6 + rand(0, 1.2), z: this.z + rand(-0.4, 0.4), vx: rand(-1.5, 1.5), vy: rand(0.5, 2), vz: rand(-1.5, 1.5), life: rand(0.7, 1.2), s0: 0.3, s1: 0.8, c0: [0.85, 0.7, 0.4, 0.9], c1: [0.7, 0.55, 0.3, 0], g: 3 });
@@ -641,14 +652,14 @@ class Dummy {
   update(dt) {
     if (!this.alive) {
       this.respawn -= dt;
-      if (this.respawn <= 0) { this.alive = true; this.hp = this.max; this.mesh.visible = true; this.shadow.visible = true; this.col.r = this.K.r; this.mesh.scale.set(0.1, 0.1, 1); this.showT = 0; this.flash = 0; this.base.copy(this.mesh.material.color); }
+      if (this.respawn <= 0) { this.alive = true; this.hp = this.max; this.mesh.visible = true; this.shadow.visible = true; this.col.r = this.K.r; this.mesh.scale.set(0.1, 0.1, 1); this.showT = 0; this.flash = 0; this.mesh.material.color.copy(this.base); }
     } else {
       const s = this.mesh.scale.x; if (s < 1) { const n = Math.min(1, s + dt * 4); this.mesh.scale.set(n, n, 1); }
       this.wobble = Math.max(0, this.wobble - dt);
       this.mesh.rotation.z = Math.sin(this.wobble * 28) * this.wobble * 0.32;
       if (this.knock.t > 0) { this.knock.t -= dt; this.mesh.position.x = this.x + this.knock.x * this.knock.p * 0.12 * Math.sin((this.knock.t / 0.18) * Math.PI); this.mesh.position.z = this.z + this.knock.z * this.knock.p * 0.12 * Math.sin((this.knock.t / 0.18) * Math.PI); }
       else this.mesh.position.set(this.x, 0, this.z);
-      if (this.flash > 0) { this.flash -= dt; this.mesh.material.color.setRGB(2.2, 2.0, 1.8); }
+      if (this.flash > 0) { this.flash -= dt; this.mesh.material.color.setRGB(2.2, 2.0, 1.8); if (this.flash <= 0) this.mesh.material.color.copy(this.base); }
     }
     this.showT = Math.max(0, this.showT - dt);
     // thanh máu (DOM)

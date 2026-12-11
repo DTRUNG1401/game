@@ -269,10 +269,7 @@ export function buildFarm(world) {
   const inst = (tx, w, h, pts, scl = [1, 1], amp = 0.14, push = 0.45) => world.instSprites(tx, w, h, pts, scl, amp, push, rnd);
   const idx = (c) => PLOTS.findIndex((p) => p.crop === c);
   // --- Cây trồng thẳng hàng trong từng thửa
-  const wheat = rowsOf(idx('wheat'), 0.42, 0.4);
-  inst(A.makeWheat(1), 0.85, 1.2, alt(wheat, 0), [1, 1], 0.26); inst(A.makeWheat(2), 0.85, 1.2, alt(wheat, 1), [1, 1], 0.26);
-  inst(A.makeSunflower(), 0.9, 1.7, rowsOf(idx('sunflower'), 1.0, 0.55).flat());
-  inst(B.makeCorn(), 1.4, 2.6, rowsOf(idx('corn'), 0.9, 0.55).flat(), [0.95, 1.1], 0.16);
+  // ba thửa đầu (lúa mì, hướng dương, ngô) do farm.js quản lý: đất bỏ hoang để Aric cuốc, gieo, tưới, gặt
   inst(B.makeRice(), 1.1, 1.3, rowsOf(idx('rice'), 0.5, 0.45).flat(), [1, 1.1], 0.18);
   inst(A.makePumpkin(), 0.95, 0.75, rowsOf(idx('pumpkin'), 1.5, 0.7).flat(), [1, 1], 0);
   const veg = rowsOf(idx('veg'), 0.45, 0.4);

@@ -158,6 +158,192 @@ export class Sfx {
     else if (kind === 'zone') { this.chime(t, 81, 0.06, out, 0, 'kalimba'); this.chime(t + 0.14, 86, 0.06, out, 0, 'kalimba'); }
     else if (kind === 'on') { this.chime(t, 81, 0.07, out); this.chime(t + 0.1, 86, 0.06, out); }
     else if (kind === 'tick') this.e.osc(t, { f: 880, a: 0.002, peak: 0.05, tau: 0.03 }, this.out(null, 0, 1));
+    else if (kind === 'letter') {   // mở lá thư: giấy sột soạt rồi hai nốt hộp nhạc
+      const e = this.e, n = this.out(null, 0.1, 1);
+      e.noiseHit(t, { f: 2600, f2: 4200, glide: 0.12, Q: 0.6, a: 0.03, peak: 0.05, tau: 0.08 }, n);
+      e.noiseHit(t + 0.14, { f: 3800, f2: 2400, glide: 0.12, Q: 0.6, a: 0.03, peak: 0.04, tau: 0.08 }, n);
+      [81, 86].forEach((m, i) => this.chime(t + 0.26 + i * 0.12, m, 0.06, out, 0, 'musicbox'));
+    }
+  }
+
+  // ------------------------------------------------------------------ Quái Tro: tiếng tròn, ẩm, trầm — đủ để biết nguy hiểm nhưng không chói tai
+  // what: hit die call bite gnaw lunge roar slam windup spawn · kind: worm rat crow fox mother sac · strong: đòn chí mạng / tiếng gầm báo đòn
+  mon(what, kind, x, z, strong = false) {
+    const e = this.e, r = this.r, big = kind === 'mother' || kind === 'sac', key = what === 'die' || what === 'roar' || what === 'slam';
+    if (!e.room(key ? 1 : 0)) return;
+    const sp = this.pos(x, z, big ? 12 : 6, big ? 56 : 26); if (!sp) return;
+    const KV = { worm: 1.8, rat: 1.6, crow: 1.3, fox: 1, mother: 0.9, sac: 1 }, MV = { mother: { die: 0.7, slam: 0.85, roar: 0.9, windup: 1.6 }, fox: { die: 0.8 }, sac: { die: 0.85 } };   // cân độ to (đã đo): tiếng đánh trúng phải rõ ngang tiếng trúng hình nộm
+    const t = this.t, p = 0.92 + r() * 0.16, out = this.out(sp, big ? 0.38 : 0.18, (what === 'die' ? 1 : KV[kind]) * ((MV[kind] && MV[kind][what]) || 1)), hi = this.out(sp, 0.45, 1);
+    const chimes = (ms, pk = 0.04) => ms.forEach((m, i) => this.chime(t + 0.1 + i * 0.09, m, pk, hi, 0, 'musicbox'));   // lúc quái ngã xuống: vài nốt ngũ cung đi xuống, như tro bay lên
+    const thump = (f, pk, tau = 0.05) => e.osc(t, { f: f * p, f2: f * p * 0.52, glide: tau * 1.6, a: 0.003, peak: pk, tau }, out);
+    const squelch = (f0, f1, pk, tau = 0.07, dt = 0) => e.noiseHit(t + dt, { type: 'lowpass', f: f0, f2: f1, glide: tau * 2.5, Q: 0.7, a: 0.003, peak: pk, tau }, out);
+    const vox = (f, f2, forms, pk, hold, rel, o = {}) => e.voice(t + (o.dt || 0), { f: f * p, f2: f2 * p, glide: o.glide || hold + 0.05, forms, a: o.a || 0.01, peak: pk, hold, rel, breath: o.breath ?? 0.05, vib: o.vib }, out);
+    switch (kind) {
+      case 'worm': case 'sac':
+        switch (what) {
+          case 'hit': thump(kind === 'sac' ? 150 : 190, 0.2); squelch(1200, 300, 0.13); if (strong) chimes([81, 86], 0.035); break;
+          case 'die': thump(kind === 'sac' ? 100 : 150, kind === 'sac' ? 0.3 : 0.22, 0.12); squelch(kind === 'sac' ? 2000 : 1600, 180, kind === 'sac' ? 0.25 : 0.17, 0.18); chimes([86, 83, 81]); break;
+          case 'call': vox(125, 88, FORM.oo, 0.28, 0.1, 0.15, { glide: 0.3, a: 0.05 }); break;
+          case 'bite': squelch(1500, 600, 0.14, 0.04); thump(210, 0.13, 0.04); break;
+          case 'gnaw': for (let i = 0; i < 3; i++) e.noiseHit(t + i * 0.07, { type: 'highpass', f: 2200 + r() * 800, Q: 0.8, a: 0.002, peak: 0.07, tau: 0.02 }, out); thump(130, 0.05, 0.04); break;
+          case 'spawn': squelch(300, 1400, 0.12, 0.06); e.osc(t, { f: 260, f2: 430, glide: 0.08, a: 0.004, peak: 0.08, tau: 0.05 }, out); break;
+        }
+        break;
+      case 'rat': {
+        const sq = (dt, f, k = 1) => e.osc(t + dt, { f: f * p, f2: f * p * 1.22, glide: 0.05, a: 0.004, peak: 0.06 * k, tau: 0.035, vib: { rate: 30, depth: 0.03, delay: 0 } }, out);
+        switch (what) {
+          case 'hit': sq(0, 2200, 1.3); thump(220, 0.12, 0.04); break;
+          case 'die': e.osc(t, { f: 2300 * p, f2: 800, glide: 0.28, a: 0.004, peak: 0.07, tau: 0.12 }, out); thump(160, 0.14, 0.07); chimes([86, 83, 81]); break;
+          case 'call': sq(0, 1900); sq(0.11, 2100, 0.8); break;
+          case 'bite': e.noiseHit(t, { f: 2200, Q: 2, a: 0.002, peak: 0.09, tau: 0.02 }, out); sq(0.02, 2000, 0.7); break;
+          case 'gnaw': for (let i = 0; i < 5; i++) e.noiseHit(t + i * 0.045, { type: 'highpass', f: 3500 + r() * 900, Q: 0.7, a: 0.002, peak: 0.05, tau: 0.012 }, out); break;
+        }
+        break;
+      }
+      case 'crow': {
+        const caw = (dt, f, pk, hold = 0.1) => vox(f, f * 0.7, FORM.ah, pk, hold, 0.1, { dt, glide: 0.16, breath: 0.08, vib: { rate: 30, depth: 0.025, delay: 0 } });
+        switch (what) {
+          case 'call': caw(0, 430, 0.3); caw(0.3, 400, 0.26); break;
+          case 'hit': caw(0, 520, 0.26, 0.05); thump(200, 0.1, 0.04); break;
+          case 'die': caw(0, 480, 0.28, 0.12); thump(110, 0.2, 0.1); e.noiseHit(t + 0.05, { f: 1500, Q: 0.8, a: 0.004, peak: 0.07, tau: 0.05 }, out); chimes([86, 83, 81]); break;
+          case 'bite': case 'gnaw': e.osc(t, { f: 310 * p, f2: 180, glide: 0.03, a: 0.002, peak: 0.12, tau: 0.03 }, out); e.noiseHit(t, { f: 950, Q: 3, a: 0.002, peak: 0.08, tau: 0.025 }, out); break;
+        }
+        break;
+      }
+      case 'fox': {
+        const yip = (dt, f, pk) => vox(f, f * 1.45, FORM.yip, pk, 0.08, 0.08, { dt, glide: 0.09, breath: 0.04 });
+        const pops = (n, k = 1) => { for (let i = 0; i < n; i++) this.pop(t + i * 0.06 + r() * 0.1, out, 0.05 * k); };
+        switch (what) {
+          case 'call': if (strong) { vox(520, 880, FORM.yip, 0.4, 0.15, 0.1, { glide: 0.2 }); pops(5, 1.2); } else { yip(0, 700, 0.35); yip(0.17, 740, 0.3); pops(2); } break;
+          case 'lunge': e.noiseHit(t, { f: 500, f2: 2800, glide: 0.18, Q: 1.1, a: 0.01, peak: 0.16, tau: 0.1 }, out); e.osc(t, { f: 180, f2: 330, glide: 0.15, a: 0.006, peak: 0.08, tau: 0.08 }, out); pops(5, 1.3); break;
+          case 'hit': yip(0, 900, 0.38); thump(200, 0.1, 0.04); pops(2); break;
+          case 'die': vox(1000, 480, FORM.yip, 0.34, 0.2, 0.15, { glide: 0.35 }); thump(90, 0.22, 0.2); squelch(1800, 200, 0.18, 0.25); pops(6); chimes([90, 86, 83, 81]); break;
+          case 'bite': squelch(1600, 700, 0.12, 0.04); thump(220, 0.12, 0.04); pops(3); break;
+        }
+        break;
+      }
+      case 'mother':
+        switch (what) {
+          case 'roar': vox(95, 60, FORM.oo, 0.6, 0.8, 0.6, { glide: 1.2, a: 0.15, breath: 0.06, vib: { rate: 4.5, depth: 0.02, delay: 0.2 } }); e.osc(t, { f: 48, f2: 32, glide: 1.2, a: 0.1, peak: 0.3, tau: 0.5 }, out); e.noiseHit(t, { type: 'lowpass', f: 500, f2: 120, glide: 1.4, Q: 0.7, a: 0.15, peak: 0.22, tau: 0.5 }, out); break;
+          case 'slam': e.osc(t, { f: 78, f2: 34, glide: 0.35, a: 0.003, peak: 0.42, tau: 0.28 }, out); e.noiseHit(t, { type: 'lowpass', f: 900, f2: 120, glide: 0.5, Q: 0.7, a: 0.003, peak: 0.3, tau: 0.2 }, out); for (let i = 0; i < 6; i++) this.pop(t + 0.05 + r() * 0.4, out, 0.06); break;
+          case 'windup': vox(60, 105, FORM.oo, 0.35, 0.4, 0.3, { glide: 0.7, a: 0.2 }); e.noiseHit(t, { f: 200, f2: 900, glide: 0.8, Q: 0.8, a: 0.5, peak: 0.1, tau: 0.3 }, out); break;
+          case 'call': vox(85, 70, FORM.oo, 0.35, 0.3, 0.25, { glide: 0.5, a: 0.1 }); break;
+          case 'hit': thump(120, 0.25, 0.08); squelch(800, 300, 0.12, 0.08); if (strong) chimes([81, 86], 0.03); break;
+          case 'die': vox(90, 38, FORM.oo, 0.5, 1.4, 1.0, { glide: 2.2, a: 0.1, breath: 0.05, vib: { rate: 4.5, depth: 0.02, delay: 0.2 } }); e.osc(t, { f: 60, f2: 28, glide: 2, a: 0.02, peak: 0.35, tau: 0.7 }, out); e.noiseHit(t, { type: 'lowpass', f: 1400, f2: 90, glide: 2, Q: 0.7, a: 0.02, peak: 0.25, tau: 0.5 }, out); [93, 90, 88, 86, 83, 81, 78].forEach((m, i) => this.chime(t + 0.5 + i * 0.22, m, 0.06, hi, (i - 3) * 0.1)); break;
+          case 'spawn': squelch(300, 1400, 0.12, 0.06); e.osc(t, { f: 260, f2: 430, glide: 0.08, a: 0.004, peak: 0.08, tau: 0.05 }, out); break;
+          default: thump(100, 0.2, 0.1); squelch(900, 200, 0.12, 0.1);
+        }
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------ Trồng trọt: đất, hạt, nước, lúa, lửa; (x, z) là chỗ làm việc
+  // what: till sow pour douse dip harvest ignite burn grow
+  farm(what, x, z) {
+    const e = this.e, r = this.r; if (!e.room(0)) return;
+    const sp = x == null ? null : this.pos(x, z, 6, 24); if (x != null && !sp) return;
+    const FV = { till: 1.8, sow: 2.8, pour: 2.2, douse: 1.3, dip: 1.8, harvest: 1.8, ignite: 2.2, burn: 2, grow: 1.3 }[what] ?? 1;   // cân độ to (đã đo)
+    const t = this.t, p = 0.92 + r() * 0.16, out = this.out(sp, 0.12, FV);
+    switch (what) {
+      case 'till':   // cuốc xuống đất: tiếng "thịch" trầm + đất vỡ vụn
+        e.osc(t, { f: 130 * p, f2: 80, glide: 0.06, a: 0.002, peak: 0.22, tau: 0.05 }, out);
+        e.noiseHit(t, { f: 700 * p, Q: 0.8, a: 0.003, peak: 0.14, tau: 0.06 }, out);
+        for (let i = 0; i < 3; i++) e.noiseHit(t + 0.05 + i * 0.04, { type: 'highpass', f: 2200 + r() * 800, Q: 0.7, a: 0.002, peak: 0.04, tau: 0.015 }, out);
+        break;
+      case 'sow':    // rắc hạt: vài tiếng lách tách rất nhỏ trên nền sột soạt
+        e.noiseHit(t, { f: 2500, Q: 0.5, a: 0.04, peak: 0.03, tau: 0.12 }, out);
+        for (let i = 0; i < 5; i++) e.noiseHit(t + 0.03 + i * (0.03 + r() * 0.04), { type: 'highpass', f: 4000 + r() * 1500, Q: 0.7, a: 0.001, peak: 0.035, tau: 0.01 }, out);
+        break;
+      case 'pour':   // tưới nước: dòng chảy mềm + vài bọt
+        e.noiseHit(t, { f: 1800, f2: 1100, glide: 0.4, Q: 0.9, a: 0.03, peak: 0.1, tau: 0.22 }, out);
+        for (let i = 0; i < 4; i++) e.osc(t + 0.05 + i * 0.07, { f: (500 + r() * 400) * p, f2: 1000, glide: 0.04, a: 0.003, peak: 0.025, tau: 0.02 }, out);
+        break;
+      case 'douse':  // dập lửa: nước đổ xuống kèm tiếng xì
+        e.noiseHit(t, { f: 1600, f2: 900, glide: 0.4, Q: 0.9, a: 0.03, peak: 0.11, tau: 0.22 }, out);
+        e.noiseHit(t + 0.05, { type: 'highpass', f: 3000, Q: 0.6, a: 0.05, peak: 0.1, tau: 0.3 }, out);
+        e.osc(t, { f: 90, f2: 60, glide: 0.2, a: 0.004, peak: 0.1, tau: 0.1 }, out);
+        break;
+      case 'dip':    // múc nước: hai tiếng "ục"
+        for (let i = 0; i < 2; i++) e.osc(t + i * 0.13, { f: (420 - i * 60) * p, f2: 220, glide: 0.1, a: 0.003, peak: 0.12, tau: 0.05 }, out);
+        e.noiseHit(t, { f: 1000, Q: 0.8, a: 0.02, peak: 0.07, tau: 0.12 }, out);
+        break;
+      case 'harvest': {   // liềm cắt lúa: vút nhẹ, xào xạc, rồi hai nốt báo được mùa
+        e.noiseHit(t, { f: 1200, f2: 3200, glide: 0.1, Q: 0.9, a: 0.01, peak: 0.12, tau: 0.06 }, out);
+        for (let i = 0; i < 3; i++) e.noiseHit(t + 0.06 + i * 0.045, { type: 'highpass', f: 2500, Q: 0.7, a: 0.002, peak: 0.06, tau: 0.02 }, out);
+        const o2 = this.out(sp, 0.45, FV); [83, 88].forEach((m, i) => this.chime(t + 0.14 + i * 0.1, m, 0.045, o2, 0, 'kalimba'));
+        break;
+      }
+      case 'ignite':  // lửa bén vào ruộng: phụt lên rồi lách tách
+        e.noiseHit(t, { type: 'lowpass', f: 300, f2: 1600, glide: 0.25, Q: 0.8, a: 0.06, peak: 0.16, tau: 0.15 }, out);
+        for (let i = 0; i < 5; i++) this.pop(t + 0.1 + i * 0.07 + r() * 0.05, out, 0.06);
+        break;
+      case 'burn':    // rơm cháy: lách tách kéo dài
+        e.noiseHit(t, { type: 'lowpass', f: 260, Q: 0.7, a: 0.2, peak: 0.08, tau: 0.5 }, out);
+        for (let i = 0; i < 9; i++) this.pop(t + i * 0.1 + r() * 0.08, out, 0.06);
+        break;
+      case 'grow': {  // một đêm trôi qua, cây lớn lên: chuỗi nốt lấp lánh đi lên
+        const o2 = this.out(sp, 0.55, FV); [81, 83, 86, 88].forEach((m, i) => this.chime(t + i * 0.09, m, 0.04, o2, (i - 1.5) * 0.1, 'kalimba'));
+        break;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ Truyện: tất cả đều ở ngay tai người chơi (không có vị trí)
+  // what: quest pickup thud bell rumble dawn level ceremony roar
+  story(what) {
+    const e = this.e, r = this.r, t = this.t, g = { bell: 0.65, rumble: 0.7, thud: 0.7, level: 0.75, ceremony: 0.85, roar: 0.8, dawn: 0.9 }[what] ?? 1;   // cân độ to (đã đo)
+    const O = (wet, vol = 1) => this.out(null, wet, vol * g);
+    switch (what) {
+      case 'quest': { const out = O(0.5, 1); [78, 83].forEach((m, i) => this.chime(t + i * 0.12, m, 0.09, out, 0, 'musicbox')); break; }
+      case 'pickup': { const out = O(0.4, 1); [86, 90].forEach((m, i) => this.chime(t + i * 0.07, m, 0.07, out, 0, 'kalimba')); break; }
+      case 'thud': {   // Aric ngã xuống
+        const out = O(0.2, 1);
+        e.osc(t, { f: 90, f2: 45, glide: 0.25, a: 0.004, peak: 0.3, tau: 0.18 }, out);
+        e.noiseHit(t, { type: 'lowpass', f: 500, f2: 150, glide: 0.3, Q: 0.7, a: 0.004, peak: 0.15, tau: 0.15 }, out);
+        break;
+      }
+      case 'bell': this.villageBell(t, g); break;
+      case 'rumble': {   // mặt đất rung lên: rền thấp kéo dài + đất đá lạo xạo
+        const out = O(0.4, 0.8);
+        e.noiseHit(t, { type: 'lowpass', f: 160, f2: 70, glide: 3.5, Q: 0.7, a: 0.9, peak: 0.34, tau: 1.3 }, out);
+        e.osc(t, { f: 44, f2: 32, glide: 3.5, a: 0.9, peak: 0.28, tau: 1.3 }, out);
+        for (let i = 0; i < 6; i++) this.pop(t + 0.5 + i * 0.4 + r() * 0.3, out, 0.05);
+        break;
+      }
+      case 'dawn': {   // bình minh: bốn nốt hộp nhạc đi lên, rồi chim hót
+        const out = O(0.55, 1); [74, 78, 81, 86].forEach((m, i) => this.chime(t + i * 0.22, m, 0.075, out, 0, 'musicbox'));
+        this.bird(t + 1.1, 1, O(0.25, 1.6)); this.bird(t + 2.0, 2, O(0.25, 1.6));
+        break;
+      }
+      case 'level': {  // lên cấp: năm nốt ngũ cung đi lên, một tia sáng cuối
+        const out = O(0.5, 1); [74, 78, 81, 86, 90].forEach((m, i) => this.chime(t + i * 0.085, m, 0.1 - i * 0.008, out));
+        this.chime(t + 0.5, 93, 0.05, O(0.7, 1), 0.3);
+        break;
+      }
+      case 'ceremony': {   // lễ cúng đầu mùa: hợp xướng dâng lên, rồi chuông lấp lánh
+        const out = O(0.5, 0.6);
+        for (const [f, pk] of [[146.8, 0.12], [220, 0.11], [293.7, 0.1], [370, 0.06]]) e.voice(t, { f, forms: FORM.ah, a: 1.2, peak: pk * 1.6, hold: 1.6, rel: 1.6, vib: { rate: 5, depth: 0.006, delay: 0.3 }, breath: 0.01 }, out);
+        const o2 = O(0.6, 1);
+        [74, 78, 81, 86, 90, 93].forEach((m, i) => this.chime(t + 1.4 + i * 0.16, m, 0.07, o2, (i - 2.5) * 0.12));
+        break;
+      }
+      case 'roar': {   // tiếng gầm vọng từ phía núi
+        const out = O(0.5, 0.7);
+        e.voice(t, { f: 78, f2: 44, glide: 1.8, forms: FORM.oo, a: 0.25, peak: 0.55, hold: 1.0, rel: 0.9, vib: { rate: 5, depth: 0.02, delay: 0.2 }, breath: 0.05 }, out);
+        e.noiseHit(t, { type: 'lowpass', f: 420, f2: 90, glide: 2, Q: 0.7, a: 0.2, peak: 0.2, tau: 0.6 }, out);
+        e.osc(t, { f: 50, f2: 33, glide: 2, a: 0.2, peak: 0.25, tau: 0.6 }, out);
+        break;
+      }
+    }
+  }
+  // chuông chiều của làng: ba hồi, trầm ấm, ngân dài; hồi cuối hạ xuống một quãng năm như khép lại
+  villageBell(t, g = 1) {
+    const e = this.e, out = this.out(null, 0.6, 0.85 * g);
+    [62, 62, 57].forEach((m, i) => {
+      const s = t + i * 1.9, f = hz(m), k = 1 - i * 0.08;
+      e.noiseHit(s, { f: 1100, Q: 1.4, a: 0.002, peak: 0.05 * k, tau: 0.03 }, out);
+      for (const [rt, pk, tau] of [[1, 0.17, 1.8], [1.004, 0.1, 1.7], [2.01, 0.07, 1.2], [2.74, 0.05, 0.8], [4.2, 0.02, 0.4]]) e.osc(s, { f: f * rt, a: 0.004, peak: pk * k, tau }, out);
+    });
   }
 
   // ------------------------------------------------------------------ Động vật (peak là độ lớn khi đứng sát; xa thì at() hạ xuống)
