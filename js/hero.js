@@ -6,6 +6,7 @@ import * as H from './heroart.js';
 import * as F from './fxart.js';
 import { TILT, PITCH, DUMMY_SPOTS, groundY, PLAY } from './world.js';
 import { Particles } from './fx.js';
+import { Sound } from './sound.js';
 
 export const SKILLS = [
   { name: 'Chém Nguyệt', cost: 0, desc: 'Một nhát chém hình trăng khuyết trước mặt', cd: 0.7 },
@@ -115,13 +116,13 @@ export class Hero {
     this.hooks.shake(0.12); this.hooks.hitstop(0.05);
     this.hooks.damageNumber(this.pos.x, this.pos.y + 1.9, this.pos.z, n, false, true);
     this.burst(this.pos.x, 1.0, this.pos.z, 12, [1, 0.3, 0.2, 1], [0.6, 0.05, 0.05, 0], 3.5);
-    if (this.hp <= 0) { this.dead = true; this.deadT = 2.4; this.dashState = null; this.ultState = null; this.hooks.onDeath && this.hooks.onDeath(); }
+    if (this.hp <= 0) { this.dead = true; this.deadT = 2.4; this.dashState = null; this.ultState = null; Sound.die(); this.hooks.onDeath && this.hooks.onDeath(); } else Sound.hurt();
     return true;
   }
   heal(n) { if (!this.dead) this.hp = Math.min(this.maxHp, this.hp + n); }
   respawn() {
     this.dead = false; this.hp = this.maxHp; this.en = this.maxEn; this.invuln = 1.5; this.pos.set(0.5, 0, 6.5); this.lock = 0; this.mesh.rotation.z = 0;
-    this.hooks.onRespawn && this.hooks.onRespawn();
+    Sound.respawn(); this.hooks.onRespawn && this.hooks.onRespawn();
   }
   setPose(p, t) { this.pose = p; this.poseT = t; this.poseDur = Math.max(t, 0.001); }
   face2(a) { this.face = { x: a.x, z: a.z }; if (Math.abs(a.x) > 0.15) this.flip = a.x < 0 ? -1 : 1; }
@@ -187,8 +188,8 @@ export class Hero {
   // ------------------------------------------------------------------ Kỹ năng
   useSkill(i, ui) {
     if (this.dead || this.cd[i] > 0 || this.lock > 0 || this.ultState) return false;
-    if (this.en < SKILLS[i].cost) { this.hooks.noEnergy && this.hooks.noEnergy(); return false; }
-    this.en -= SKILLS[i].cost; this.enT = 0;
+    if (this.en < SKILLS[i].cost) { this.hooks.noEnergy && this.hooks.noEnergy(); Sound.noEnergy(); return false; }
+    this.en -= SKILLS[i].cost; this.enT = 0; Sound.skill(i);
     [this.slash, this.fireball, this.dashSkill, this.ultimate][i].call(this, ui);
     this.cd[i] = SKILLS[i].cd;
     return true;
@@ -284,7 +285,7 @@ export class Hero {
     }
   }
   explode(x, z) {
-    const y = groundY(x, z);
+    const y = groundY(x, z); Sound.explode(x, z);
     this.hooks.scare && this.hooks.scare(x, z, 7);
     for (const d of this.alive()) {
       const dist = Math.hypot(d.x - x, d.z - z);
@@ -630,6 +631,7 @@ class Dummy {
   hit(dmg, dx, dz, knock = 1.2, crit = false) {
     this.hp -= dmg; this.wobble = 0.55; this.flash = 0.16; this.showT = 3; this.knock = { x: dx, z: dz, t: 0.18, p: knock };
     this.hero.hooks.damageNumber(this.x, this.K.numY, this.z, dmg, crit);
+    Sound.dummyHit(this.kind, this.x, this.z, crit, this.hp <= 0);
     if (this.hp <= 0) {
       this.alive = false; this.respawn = 3.2; this.mesh.visible = false; this.shadow.visible = false; this.col.r = 0;
       this.hero.burst(this.x, 1.0, this.z, 40, [1, 0.9, 0.5, 1], [1, 0.35, 0.1, 0], 6);

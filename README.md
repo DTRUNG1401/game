@@ -4,6 +4,7 @@ Game khám phá 2.5D phong cách HD-2D (kiểu Octopath Traveler): nhân vật p
 camera nghiêng, tilt-shift, bloom, sương mù, đom đóm. Chơi ngang trên điện thoại hoặc bằng bàn phím.
 
 Công nghệ: **Three.js** (đã đóng gói sẵn trong `lib/`), toàn bộ pixel art được vẽ bằng code (không cần ảnh ngoài).
+Âm nhạc và âm thanh cũng do code tạo ra bằng **Web Audio** có sẵn trong trình duyệt (không có tệp âm thanh, không thêm thư viện).
 Cần trình duyệt có **WebGL**.
 
 ## Chạy thử
@@ -39,6 +40,38 @@ Bản đồ trải dài từ tây sang đông (kéo dài khoảng 146 đơn vị
 
 Có nhiều loài vật: nai, thỏ, chim, ếch, cáo, sóc, cá (ao và hồ sen), cừu, bò, gà.
 
+## Âm nhạc & âm thanh
+
+Âm thanh bắt đầu khi bấm **Bắt đầu** (trình duyệt không cho tự phát tiếng trước cú chạm đầu tiên). Tai nghe hoặc loa nhỏ là đủ, mọi thứ được cân để nhẹ nhàng, không chói.
+
+**Nhạc chủ đề "Hoàng Hôn Làng Xanh"** — nhịp 6/8 chậm (54 nhịp/phút), cung Rê trưởng ngũ cung, vòng 8 hợp âm
+(Dmaj9 · Bm7 · Gmaj7 · Asus4 · Dmaj7 · F#m7 · Gmaj7 · A). Bài dài 32 ô nhịp (~71 giây) rồi lặp: giai điệu A → giai điệu B (cao hơn)
+→ giai điệu A có chuông vọng quãng tám → khúc nghỉ chỉ còn chuông gió. Mọi nốt đều nằm trong một gam nên các lớp nhạc không bao giờ "chọi" nhau.
+
+**Mỗi khu một cách phối** (đổi mượt trong ~3 giây khi bước qua ranh giới):
+
+| Khu | Màu nhạc |
+|---|---|
+| Làng Xanh | đàn hạc rải, chuông ngân giai điệu, sáo nhẹ |
+| Thung lũng Thiền · Chùa · Hồ Sen | nền dày, sáo dẫn giai điệu, chuông gió, chuông bát |
+| Đồi nhà sư · Sân thiền | giọng ngân như tiếng người ngân nga, chuông bát, chuông gió |
+| Khu cắm trại | guitar rải, giọng ngân, nhịp trống rất nhẹ |
+| Khu đấu tập | đàn dây gảy dẫn giai điệu, nhịp trống rõ hơn |
+| Đồng ruộng & nông trại | kalimba rải, hộp nhạc, sáo, lắc hạt |
+
+**Tiếng nhân vật** — bước chân đổi theo mặt đất (cỏ, đất, đá, ván cầu, cát sân đấu), bốn chiêu (chém, cầu lửa, lướt gió, phượng hoàng), trúng đòn lên hình nộm
+(đòn chí mạng và hạ gục nghe khác nhau), bị thương, ngã, hồi sinh, hết năng lượng. Chiêu cuối làm nhạc nền dịu xuống một lúc để tiếng nổ nổi lên.
+
+**Tiếng động vật** — cừu, bò, gà, nai, cáo, sóc, chim, ếch, mỗi loài một giọng riêng (tổng hợp từ các dải cộng hưởng, tiếng ngực/mũi): kêu thưa theo từng loài,
+chào khi Aric lại gần, giật mình khi bị doạ; chim vỗ cánh, thỏ nhảy lộp bộp, cá nhảy "tõm". Càng xa càng nhỏ, trầm và lệch về một bên tai.
+
+**Nhà sư và môi trường** — mõ gỗ gõ đúng nhịp tụng kinh của sư trưởng, chuông bát khi các sư cúi lạy, tiếng ngân nền của cả nhóm, chuông chùa vọng từ xa;
+gió, nước hồ, suối, lửa tí tách, dế về chiều.
+
+**Điều khiển** — nút loa ở góc phải trên mở bảng chỉnh (tắt/bật + ba thanh trượt: Nhạc nền, Hiệu ứng, Môi trường); phím **M** tắt/bật nhanh.
+Cài đặt được nhớ lại cho lần sau. Âm thanh tự tạm dừng khi chuyển sang tab khác và tiếp tục khi quay lại.
+Máy yếu (ít nhân CPU hoặc ít RAM) tự dùng **chế độ nhẹ** (bớt vài lớp nhạc, vang ngắn hơn); có thể bắt buộc bằng `?lite=1` sau địa chỉ trang.
+
 ## Cấu trúc
 
 - `js/layout.js` — số liệu bản đồ thuần (kích thước, ranh giới, đường mòn, thửa ruộng, khu vực) và các hàm truy vấn địa hình
@@ -51,5 +84,9 @@ Có nhiều loài vật: nai, thỏ, chim, ếch, cáo, sóc, cá (ao và hồ s
 - `js/animals.js` — động vật: hành vi, khung hoạt hoạ, cá
 - `js/fxart.js`, `js/fx.js` — hiệu ứng kĩ năng, hạt, đom đóm
 - `js/post.js` — hậu kỳ: tilt-shift, bloom, chỉnh màu
+- `js/audio.js` — lõi âm thanh: bộ trộn ba kênh (nhạc / hiệu ứng / môi trường), vang, âm thanh theo vị trí, đàn gảy, chuông, giọng tổng hợp. Không phụ thuộc game nên chạy được cả khi dựng thử ngoài màn hình
+- `js/music.js` — bản nhạc "Hoàng Hôn Làng Xanh" và cách phối theo từng khu
+- `js/sfx.js` — tiếng bước chân, kĩ năng, động vật, nhà sư, gió/nước/lửa
+- `js/sound.js` — cầu nối với game (nhân vật, động vật, khu vực), nút loa, bảng chỉnh âm lượng, phím M
 - `js/ui.js` — joystick, nút kĩ năng, bàn phím
 - `js/main.js` — vòng lặp, camera, renderer

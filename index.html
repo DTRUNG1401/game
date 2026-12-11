@@ -22,6 +22,22 @@
   </div>
   <div id="toast" role="status"></div>
 
+  <!-- Âm thanh: nút loa + bảng chỉnh to nhỏ -->
+  <button id="btn-sound" type="button" aria-label="Âm thanh" aria-expanded="false" aria-pressed="false" title="Âm thanh">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.5v5h3.6L12.5 19V5L7.6 9.5H4z" fill="currentColor" stroke="none"/>
+      <path class="wave" d="M15.6 9.2a4 4 0 010 5.6"/><path class="wave" d="M18.3 6.6a7.6 7.6 0 010 10.8"/>
+      <path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+    </svg>
+  </button>
+  <div id="sound-panel" hidden>
+    <button id="snd-toggle" type="button">Tắt tiếng</button>
+    <label>Nhạc nền<input id="vol-music" type="range" min="0" max="100" step="1" value="70"></label>
+    <label>Hiệu ứng<input id="vol-sfx" type="range" min="0" max="100" step="1" value="75"></label>
+    <label>Môi trường<input id="vol-amb" type="range" min="0" max="100" step="1" value="70"></label>
+    <small>Phím M: tắt/bật nhanh</small>
+  </div>
+
   <!-- Điều khiển cảm ứng -->
   <div id="controls">
     <div id="stick-zone"></div>
@@ -36,6 +52,7 @@
       <p class="sub">Aric, Kiếm sĩ Lửa · bản thử nghiệm HD-2D</p>
       <ul id="skill-list"></ul>
       <button id="btn-start" type="button">Bắt đầu</button>
+      <p class="help snd">&#128266; Game có nhạc nền và âm thanh dịu nhẹ — hãy bật loa hoặc đeo tai nghe</p>
       <p class="help touch-only">Xoay ngang điện thoại · Chạm giữ nửa trái màn hình để di chuyển</p>
       <p class="help desk-only">WASD / mũi tên: di chuyển · J K L U (hoặc phím 1-4): kỹ năng</p>
     </div>

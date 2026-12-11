@@ -1,6 +1,7 @@
 /* Giao diện DOM: joystick nổi, 4 nút kỹ năng (có đếm hồi chiêu), bàn phím, số sát thương. */
 import { SKILLS } from './hero.js';
 import { makeSkillIcons } from './art.js';
+import { Sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || /[?&]touch=1/.test(location.search);
@@ -95,6 +96,7 @@ $('btn-start').addEventListener('click', () => {
       if (p && p.then) p.then(lock).catch(() => {}); else lock();
     } catch (_) { /* bỏ qua */ }
   }
+  Sound.start();   // phải gọi ngay trong lần chạm này thì trình duyệt mới cho phát tiếng
   UI.started = true; document.body.classList.add('playing');
   if (UI.onStart) UI.onStart();
 });

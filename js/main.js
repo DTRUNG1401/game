@@ -6,6 +6,7 @@ import { Animals } from './animals.js';
 import { Post } from './post.js';
 import { pointScale } from './fx.js';
 import { UI } from './ui.js';
+import { Sound } from './sound.js';
 
 THREE.ColorManagement.enabled = false; // màu pixel-art giữ nguyên như đã vẽ (không đổi không gian màu)
 
@@ -94,11 +95,12 @@ function loop(now) {
   world.update(dt, camera);
   animals.update(dt, hero);
   hero.update(dt, UI.started ? UI : { move: () => ({ x: 0, z: 0 }) });
+  Sound.update(dt, hero, world, animals);
   // báo tên khu vực khi bước vào (kiểm tra 3 lần mỗi giây; đứng yên ở ranh giới sẽ không nhấp nháy vì chỉ báo khi đổi khu)
   zoneT -= dt;
   if (zoneT <= 0) {
     zoneT = 0.35; const zn = zoneName(hero.pos.x, hero.pos.z);
-    if (zn !== zoneNow) { const first = zoneNow === null; zoneNow = zn; if (!first && UI.started && zn) UI.toast(zn, 1700); }
+    if (zn !== zoneNow) { const first = zoneNow === null; zoneNow = zn; if (!first && UI.started && zn) { UI.toast(zn, 1700); Sound.ui('zone'); } }
   }
   world.windU.hero.value.set(hero.pos.x, 0, hero.pos.z);
   { // vị trí nhân vật trên màn hình (px của bộ đệm) để đục lỗ những vật che khuất
@@ -126,4 +128,4 @@ function loop(now) {
   }
 }
 requestAnimationFrame(loop);
-window.G = { animals, scene, world, hero, camera, renderer, post, UI, state };
+window.G = { animals, scene, world, hero, camera, renderer, post, UI, state, Sound };
